@@ -1,0 +1,20 @@
+{
+  "file": "stick-gamepad-60hz-hover.json",
+  "provenance": "synthetic",
+  "generator": "fixtures/generators/gen-sticks.mjs",
+  "seed": 20261201,
+  "license": "Apache-2.0",
+  "source": "gamepad",
+  "nominalSampleRateHz": 60,
+  "sampleCount": 600,
+  "purpose": "Hover-like low-activity Stick-First capture: CPR center band, CMV below the active threshold, 60 Hz low-rate degradation (tremor disabled, CMV disabled).",
+  "limitations": [
+    "Analytic sines plus tiny seeded noise; not a real capture.",
+    "No real device jitter or dropout structure."
+  ],
+  "verify": [
+    "V-5: the 60 Hz rate is a label only; measured in-app capture rates are authoritative."
+  ],
+  "byteLength": 24140,
+  "sha256": "c7578faffe05f4a0404773cefe45d9ea77bb3ba9549b8ea9747f7d45570bfec6"
+}

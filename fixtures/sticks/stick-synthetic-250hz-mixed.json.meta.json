@@ -1,0 +1,20 @@
+{
+  "file": "stick-synthetic-250hz-mixed.json",
+  "provenance": "synthetic",
+  "generator": "fixtures/generators/gen-sticks.mjs",
+  "seed": 20261202,
+  "license": "Apache-2.0",
+  "source": "gamepad",
+  "nominalSampleRateHz": 250,
+  "sampleCount": 3000,
+  "purpose": "Mixed capture: hover-like phase (0-4 s), active mid-range motion with an 8 Hz tremor component (4-8 s), edge hold (8-12 s). Exercises CPR/CMV/MDI/tremor/throttle-curve at 250 Hz.",
+  "limitations": [
+    "Analytic sines plus tiny seeded noise; not a real capture.",
+    "No real device jitter, dropout, or RX plateau structure."
+  ],
+  "verify": [
+    "V-5: the 250 Hz rate is a label only; measured in-app capture rates are authoritative."
+  ],
+  "byteLength": 112633,
+  "sha256": "1df4c5544c049356a47698f05f8ad3834f8515e99e9d4505e1885edcddfcaf38"
+}
