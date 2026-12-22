@@ -89,14 +89,25 @@ const barHeights = computed(() => {
           Throttle curve disabled: {{ qualityText(metrics.throttleCurve.quality) }}
         </div>
         <template v-else>
-          <div class="histogram" role="img" aria-label="Throttle time-share histogram, 20 bins">
-            <span
-              v-for="(height, index) in barHeights"
-              :key="index"
-              class="histogram-bar"
-              :style="{ height }"
-            ></span>
-          </div>
+          <figure class="chart-figure">
+            <div class="histogram" role="img" aria-label="Throttle time-share histogram, 20 bins from 0 to 1">
+              <span
+                v-for="(height, index) in barHeights"
+                :key="index"
+                class="histogram-bar"
+                :style="{ height }"
+              ></span>
+            </div>
+            <div class="histogram-axis" aria-hidden="true">
+              <span>0</span>
+              <span>throttle →</span>
+              <span>1</span>
+            </div>
+            <figcaption class="chart-caption">
+              Bar height = time share per throttle bin; the vertical axis is relative time share
+              (%), not a count.
+            </figcaption>
+          </figure>
           <p class="empty">
             p10 {{ formatValue(metrics.throttleCurve.p10, 2) }} ·
             p50 {{ formatValue(metrics.throttleCurve.p50, 2) }} ·

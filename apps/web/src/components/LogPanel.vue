@@ -56,7 +56,13 @@ function onFile(event: Event): void {
       </div>
 
       <template v-if="store.parseState === 'parsing'">
-        <p class="empty">Frames received so far: {{ store.parseFrames.toLocaleString('en-US') }}</p>
+        <div class="parse-progress" role="status" aria-live="polite">
+          <progress class="progress" aria-label="Parsing log in worker"></progress>
+          <span>
+            Parsing in Worker · frames received so far:
+            {{ store.parseFrames.toLocaleString('en-US') }} · 1 MiB chunks, main thread free
+          </span>
+        </div>
       </template>
 
       <template v-if="store.parseState === 'done' && store.logHeader !== null">

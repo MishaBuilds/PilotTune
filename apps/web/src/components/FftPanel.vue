@@ -41,6 +41,12 @@ function psdPath(spectrum: AxisSpectrum): string {
 }
 
 const axisOrder = ['roll', 'pitch', 'yaw'] as const;
+
+function fMax(spectrum: AxisSpectrum | null): number {
+  if (spectrum === null) return 0;
+  const f = spectrum.frequenciesHz;
+  return f.length === 0 ? 0 : (f[f.length - 1] ?? 0);
+}
 </script>
 
 <template>
@@ -74,18 +80,32 @@ const axisOrder = ['roll', 'pitch', 'yaw'] as const;
           <svg
             v-for="axis in axisOrder"
             :key="axis"
-            viewBox="0 0 960 140"
+            viewBox="0 0 960 150"
             class="fft-svg"
             role="img"
-            :aria-label="`PSD ${axis} axis, log scale`"
+            :aria-label="`PSD ${axis} axis in dB over frequency in Hz, 0 to ${fMax(report.fftFiltered.axes[axis]).toFixed(0)} Hz`"
           >
-            <text x="8" y="16" class="lane-label">{{ axis }}</text>
+            <text x="8" y="16" class="lane-label">{{ axis }} · PSD</text>
+            <text x="920" y="16" text-anchor="end" class="axis-label">Hz →</text>
+            <text x="8" y="126" class="axis-label">dB</text>
+            <line x1="20" y1="120" x2="960" y2="120" class="axis-line" />
             <polyline
               v-if="report.fftFiltered.axes[axis] !== null"
               :points="psdPath(report.fftFiltered.axes[axis]!)"
               class="fft-line"
             />
+            <text x="20" y="142" class="axis-label">0</text>
+            <text x="490" y="142" text-anchor="middle" class="axis-label">
+              {{ (fMax(report.fftFiltered.axes[axis]) / 2).toFixed(0) }}
+            </text>
+            <text x="940" y="142" text-anchor="end" class="axis-label">
+              {{ fMax(report.fftFiltered.axes[axis]).toFixed(0) }}
+            </text>
           </svg>
+          <p class="chart-caption">
+            PSD per axis: frequency in Hz on the horizontal axis, magnitude in dB (log-scaled
+            frequency). Peak chips below list Hz and prominence in dB.
+          </p>
 
           <table class="table">
             <thead>

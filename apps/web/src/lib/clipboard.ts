@@ -5,6 +5,11 @@
  */
 export type CopyOutcome = 'copied' | 'fallback';
 
+/** Clipboard API is optional (insecure context, old browser, permission policy). */
+export function isClipboardAvailable(): boolean {
+  return typeof navigator !== 'undefined' && navigator.clipboard !== undefined;
+}
+
 export async function copyText(text: string): Promise<CopyOutcome> {
   if (typeof navigator === 'undefined' || navigator.clipboard === undefined) {
     return 'fallback';

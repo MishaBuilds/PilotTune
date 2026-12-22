@@ -1,19 +1,27 @@
 /**
- * PilotTune offline app shell (PR-5). Cache-first for same-origin GET
- * requests only; remote origins are never cached or intercepted. Kept
- * intentionally tiny: no precache list of hashed assets (they are cached
+ * PilotTune offline app shell. Works from any subpath: every URL is resolved
+ * against the service worker's own scope, never the origin root.
+ *
+ * - Navigations: network-first, cached shell as offline fallback.
+ * - Same-origin GET assets: cache-first, then network (and cache on success).
+ * - Cross-origin requests: never intercepted or cached.
+ *
+ * Kept intentionally tiny: no precache list of hashed assets (they are cached
  * on first fetch), no background sync, no push.
  */
 /* eslint-disable no-undef -- service worker globals (self, caches) are
    provided by the browser; the shared eslint config has no serviceworker
    globals entry and the root config is out of scope for this PR. */
-const CACHE = 'pilottune-shell-v2';
+const CACHE = 'pilottune-shell-v3';
+const SCOPE = new URL('./', self.location);
+const SHELL = SCOPE.href;
+const PRECACHE = [SHELL, new URL('favicon.svg', SCOPE).href, new URL('manifest.webmanifest', SCOPE).href];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(['/', '/favicon.svg', '/manifest.webmanifest']))
+      .then((cache) => cache.addAll(PRECACHE))
       .catch(() => {}),
   );
   self.skipWaiting();
@@ -45,27 +53,19 @@ self.addEventListener('fetch', (event) => {
       if (request.mode === 'navigate') {
         try {
           const response = await fetch(request);
-          if (response.ok) cache.put('/', response.clone());
+          if (response.ok) cache.put(SHELL, response.clone());
           return response;
         } catch (error) {
-          const shell = await cache.match('/', { ignoreSearch: true });
+          const shell = await cache.match(SHELL, { ignoreSearch: true });
           if (shell !== undefined) return shell;
           throw error;
         }
       }
       const hit = await cache.match(request, { ignoreSearch: true });
       if (hit !== undefined) return hit;
-      try {
-        const response = await fetch(request);
-        if (response.ok) cache.put(request, response.clone());
-        return response;
-      } catch (error) {
-        if (request.mode === 'navigate') {
-          const shell = await cache.match('/', { ignoreSearch: true });
-          if (shell !== undefined) return shell;
-        }
-        throw error;
-      }
+      const response = await fetch(request);
+      if (response.ok) cache.put(request, response.clone());
+      return response;
     })(),
   );
 });

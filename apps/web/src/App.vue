@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import type { TuneMode } from '@pilottune/tuner-rules';
 import BackupPanel from './components/BackupPanel.vue';
+import DemoLauncher from './components/DemoLauncher.vue';
 import FftPanel from './components/FftPanel.vue';
 import HealthPanel from './components/HealthPanel.vue';
 import LogPanel from './components/LogPanel.vue';
@@ -68,6 +69,8 @@ function onImportFile(event: Event): void {
           carries its evidence, and a rollback block restores the exact old values.
         </p>
       </section>
+
+      <DemoLauncher />
 
       <p v-if="privacyNotice !== null" class="alert alert-caution" role="status">
         {{ privacyNotice }}

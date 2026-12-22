@@ -3,7 +3,12 @@
  * capture rates, clamping, invalid-value skip counting, and source labels.
  */
 import { describe, expect, it } from 'vitest';
-import { createGamepadCapture, type QuadStickFrame } from '../src/index.js';
+import {
+  createGamepadCapture,
+  LOW_STICK_RATE_HZ,
+  stickRateWarning,
+  type QuadStickFrame,
+} from '../src/index.js';
 
 function frame(roll: number, pitch: number, yaw: number, throttle: number): QuadStickFrame {
   return { roll, pitch, yaw, throttle };
@@ -13,7 +18,8 @@ describe('createGamepadCapture (docs/03 §5 RawStickStream production)', () => {
   it('measures the capture rate from actual timestamps, not a nominal spec', () => {
     let tick = 0;
     const session = createGamepadCapture({
-      poll: () => frame(0.1, 0, 0, 0.5),
+      // Every poll carries a new axis value, so update rate equals poll rate.
+      poll: () => frame(tick * 0.001, 0, 0, 0.5),
       clock: () => tick++ * 0.012, // 83.333 Hz, not any nominal rate
     });
     for (let i = 0; i < 100; i++) session.tick();
@@ -21,6 +27,51 @@ describe('createGamepadCapture (docs/03 §5 RawStickStream production)', () => {
     expect(stream.timebase.sampleRateHz).toBeCloseTo(1 / 0.012, 4);
     expect(stream.timebase.effectiveRxRateHz).toBeCloseTo(1 / 0.012, 4);
     expect(stream.timeS.length).toBe(100);
+  });
+
+  it('keeps the poll rate separate from the unique axis-update rate', () => {
+    let tick = 0;
+    const session = createGamepadCapture({
+      // 1000 Hz poll, but the axes only change every 20 polls (50 Hz).
+      poll: () => frame(Math.floor(tick / 20) * 0.01, 0, 0, 0.5),
+      clock: () => tick++ * 0.001,
+    });
+    for (let i = 0; i < 200; i++) session.tick();
+    const rates = session.rates;
+    expect(rates.pollRateHz).toBeCloseTo(1000, 0);
+    expect(rates.axisUpdateRateHz).toBeCloseTo(50, 0);
+    expect(rates.lowRate).toBe(true);
+    expect(stickRateWarning(rates)).toMatch(/50\.\d Hz/);
+    expect(stickRateWarning(rates)).toContain(`${LOW_STICK_RATE_HZ} Hz`);
+    const stream = session.finish();
+    expect(stream.timebase.sampleRateHz).toBeCloseTo(1000, 0);
+    expect(stream.timebase.effectiveRxRateHz).toBeCloseTo(50, 0);
+  });
+
+  it('constant axes never claim the poll rate as an update rate', () => {
+    let tick = 0;
+    const session = createGamepadCapture({
+      poll: () => frame(0.2, 0.1, 0.05, 0.4),
+      clock: () => tick++ * 0.001,
+    });
+    for (let i = 0; i < 50; i++) session.tick();
+    const stream = session.finish();
+    expect(stream.timebase.sampleRateHz).toBeCloseTo(1000, 0);
+    expect(stream.timebase.effectiveRxRateHz).toBeNull();
+    expect(session.rates.lowRate).toBe(true);
+    expect(stickRateWarning(session.rates)).toContain('unknown');
+  });
+
+  it('a 60 Hz device report rate is not inflated by a fast poll loop', () => {
+    let tick = 0;
+    const session = createGamepadCapture({
+      // rAF-like 120 Hz polling; device axes update at 60 Hz (every other poll).
+      poll: () => frame(Math.floor(tick / 2) * 0.01, 0, 0, 0.5),
+      clock: () => tick++ * (1 / 120),
+    });
+    for (let i = 0; i < 240; i++) session.tick();
+    expect(session.rates.pollRateHz).toBeCloseTo(120, 0);
+    expect(session.rates.axisUpdateRateHz).toBeCloseTo(60, 0);
   });
 
   it('clamps finite out-of-range values instead of skipping them', () => {

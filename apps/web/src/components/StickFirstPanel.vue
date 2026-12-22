@@ -6,17 +6,13 @@ import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
 
-const captureRate = computed(() => {
-  if (store.capturing && store.captureElapsedS > 0.05) {
-    return store.captureSamples / store.captureElapsedS;
-  }
-  return store.captureRecord?.timebase.effectiveRxRateHz ?? store.captureRecord?.timebase.sampleRateHz ?? null;
-});
-
-const captureLowRate = computed(() => {
-  const rate = captureRate.value;
-  return rate !== null && rate < 100;
-});
+const pollRate = computed(
+  () => store.captureRates?.pollRateHz ?? store.captureRecord?.timebase.sampleRateHz ?? null,
+);
+const updateRate = computed(
+  () => store.captureRates?.axisUpdateRateHz ?? store.captureRecord?.timebase.effectiveRxRateHz ?? null,
+);
+const captureLowRate = computed(() => store.captureRates?.lowRate === true);
 
 function onCaptureFile(event: Event): void {
   const input = event.target as HTMLInputElement;
@@ -63,9 +59,19 @@ function onCaptureFile(event: Event): void {
 
       <h3>Stick capture</h3>
       <div class="row">
-        <button v-if="!store.capturing" type="button" class="btn" @click="store.startCapture()">
-          Start capture
-        </button>
+        <template v-if="!store.capturing">
+          <button type="button" class="btn" @click="store.startCapture('gamepad')">
+            Start capture (Gamepad)
+          </button>
+          <button
+            type="button"
+            class="btn btn-quiet"
+            :disabled="!store.webHidSupported"
+            @click="store.startCapture('webhid')"
+          >
+            Start capture (WebHID)
+          </button>
+        </template>
         <button v-else type="button" class="btn btn-quiet" @click="store.stopCapture()">
           Stop capture
         </button>
@@ -74,12 +80,22 @@ function onCaptureFile(event: Event): void {
           <input type="file" accept=".json,application/json" hidden @change="onCaptureFile" />
         </label>
       </div>
+      <p v-if="!store.webHidSupported" class="empty">
+        WebHID is not available in this browser (feature-detected as <code>'hid' in navigator</code>).
+        Gamepad capture and capture JSON import still work.
+      </p>
+      <p v-if="store.captureStatus !== null" class="empty">
+        WebHID status: <code>{{ store.captureStatus }}</code>
+      </p>
       <p v-if="store.capturing" class="empty" aria-live="polite">
-        Recording… {{ store.captureSamples }} samples over {{ store.captureElapsedS.toFixed(1) }} s
-        ({{ (store.captureSamples / Math.max(0.05, store.captureElapsedS)).toFixed(0) }} Hz measured).
+        Recording… {{ store.captureSamples }} samples over {{ store.captureElapsedS.toFixed(1) }} s.
+        Browser poll: {{ formatHz(pollRate) }} · unique axis updates: {{ formatHz(updateRate) }}.
       </p>
       <p v-if="store.captureError !== null" class="alert alert-error" role="alert">
         {{ store.captureError }}
+      </p>
+      <p v-if="store.captureWarning !== null" class="alert alert-caution" role="status">
+        {{ store.captureWarning }}
       </p>
       <p v-if="store.captureInsufficient" class="alert alert-caution" role="status">
         Capture is shorter than 1.0 s — the session is insufficient; metrics stay disabled and no
@@ -96,12 +112,16 @@ function onCaptureFile(event: Event): void {
             <dd>{{ store.captureRecord.durationS.toFixed(2) }} s</dd>
           </div>
           <div>
-            <dt>Measured rate</dt>
-            <dd>{{ formatHz(captureRate) }}</dd>
+            <dt>Browser poll rate</dt>
+            <dd>{{ formatHz(pollRate) }}</dd>
+          </div>
+          <div>
+            <dt>Unique axis updates</dt>
+            <dd>{{ formatHz(updateRate) }}</dd>
           </div>
         </dl>
         <span v-if="captureLowRate" class="chip chip-caution">
-          &lt; 100 Hz: tremor disabled, CMV degraded
+          &lt; 100 Hz unique updates: tremor disabled, CMV degraded
         </span>
         <span v-else class="chip chip-ok">rate ok</span>
         <button type="button" class="btn" @click="store.computeStickFirstMetrics()">

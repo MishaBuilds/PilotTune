@@ -564,6 +564,61 @@ code,
   font-size: 11px;
 }
 
+.axis-line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.axis-label {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.chart-caption {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 4px 0 12px;
+}
+
+.chart-figure {
+  margin: 8px 0;
+}
+
+.histogram-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.parse-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.progress {
+  width: 160px;
+  max-width: 100%;
+  accent-color: var(--accent);
+}
+
+.demo-panel .demo-lede {
+  margin-top: 0;
+}
+
+img,
+svg,
+canvas {
+  max-width: 100%;
+}
+
 .lane-line {
   fill: none;
   stroke: var(--accent);

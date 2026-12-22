@@ -14,7 +14,8 @@ export interface StreamTimebase {
   readonly sampleRateHz: number;
   /**
    * Measured effective update rate:
-   * - RawStickStream: measured capture/poll rate.
+   * - RawStickStream: measured unique axis-update rate (RX-plateau analog);
+   *   `sampleRateHz` remains the measured browser poll rate.
    * - BlackboxRcCommandStream: RX update rate from plateau detection.
    * - SetpointStream / GyroStream: null unless an update rate is measurable.
    */

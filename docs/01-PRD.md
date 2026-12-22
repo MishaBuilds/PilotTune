@@ -7,7 +7,7 @@
 | Product | `PilotTune` |
 | License | `Apache-2.0` |
 | Docs and code language | English |
-| Target release | v0.1 (delivered across PR-1…PR-5) |
+| Target release | v0.1 (implemented through PR-7; PR-8 verifies on real logs and devices) |
 
 ## 1. Product summary
 
@@ -271,8 +271,10 @@ These items are not settled facts. They must be resolved with cited evidence and
 | PR-4 | `tuner-rules`: BF 4.5 / 2025.12 / 2026.12+ adapters, same-session gate, conflict resolver, step clamps | Gate, zero-safety, adapter, clamp, and CLI/rollback tests pass |
 | PR-5 | `apps/web`: import → manual labels → report → copy CLI + JSON export/import | End-to-end acceptance criteria pass in browser |
 | PR-6 | `bb-parser`: real binary `.bbl`/`.bfl` decoder, auto-detect, binary synthetic fixtures, opt-in real-log test | Binary fixtures round-trip exactly; damage, truncation, wrap, and encodings tested; `V-3` opt-in run documented |
+| PR-7 | `stick-capture` + `apps/web`: WebHID adapter behind the existing seam, honest poll vs unique-update rates, one-click Full Loop and Stick-First demos, chart/UI polish, subpath-ready PWA shell | WebHID branches pass on mocks; a fast poll loop never inflates the device update rate; both demos run in the browser with no external requests |
+| PR-8 | Release hardening and real-device verification | `V-3` closed by real logs supplied via `PILOTTUNE_REAL_LOGS`; `V-5` closed by a real Gamepad/WebHID app; final acceptance checklist passes |
 
-PR-7 and PR-8 are not defined in this repository's roadmap yet. Nothing from them is implemented in v0.1.
+PR-7 is implemented. PR-8 is not: `V-3` waits for real pilot logs through `PILOTTUNE_REAL_LOGS`, and `V-5` waits for a real app/device measurement. Synthetic fixtures prove encoder/decoder agreement, not hardware equality.
 
 ## 13. Risks
 

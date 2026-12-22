@@ -33,6 +33,17 @@ function polyline(series: { readonly t: readonly number[]; readonly v: readonly 
   return points.join(' ');
 }
 
+function rangeLabel(series: { readonly v: readonly number[] }): string {
+  if (series.v.length === 0) return '';
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const value of series.v) {
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  return `${min.toFixed(2)}..${max.toFixed(2)}`;
+}
+
 function segX(segment: { startS: number; endS: number }): { x: number; w: number } {
   const span = Math.max(1e-9, durationS.value);
   const x = 20 + (940 * segment.startS) / span;
@@ -49,19 +60,29 @@ function onAdd(): void {
 const lanes = computed(() => {
   const t = store.timeline;
   if (t === null) return [];
+  const stickUnit = t.stickNormalized ? 'norm' : 'raw';
   return [
-    { label: 'Stick roll', series: t.stick.roll },
-    { label: 'Stick pitch', series: t.stick.pitch },
-    { label: 'Stick yaw', series: t.stick.yaw },
-    { label: 'Throttle', series: t.stick.throttle },
-    { label: 'Setpoint roll', series: t.setpoint.roll },
-    { label: 'Setpoint pitch', series: t.setpoint.pitch },
-    { label: 'Setpoint yaw', series: t.setpoint.yaw },
-    { label: 'Gyro roll', series: t.gyro.roll },
-    { label: 'Gyro pitch', series: t.gyro.pitch },
-    { label: 'Gyro yaw', series: t.gyro.yaw },
+    { label: 'Stick roll', unit: stickUnit, series: t.stick.roll },
+    { label: 'Stick pitch', unit: stickUnit, series: t.stick.pitch },
+    { label: 'Stick yaw', unit: stickUnit, series: t.stick.yaw },
+    { label: 'Throttle', unit: '0..1', series: t.stick.throttle },
+    { label: 'Setpoint roll', unit: 'deg/s', series: t.setpoint.roll },
+    { label: 'Setpoint pitch', unit: 'deg/s', series: t.setpoint.pitch },
+    { label: 'Setpoint yaw', unit: 'deg/s', series: t.setpoint.yaw },
+    { label: 'Gyro roll', unit: 'deg/s', series: t.gyro.roll },
+    { label: 'Gyro pitch', unit: 'deg/s', series: t.gyro.pitch },
+    { label: 'Gyro yaw', unit: 'deg/s', series: t.gyro.yaw },
   ].filter((lane) => lane.series.t.length > 0);
 });
+
+const chartHeight = computed(() => lanes.value.length * 52 + 30);
+const timeTicks = computed(() =>
+  [0, 0.5, 1].map((fraction) => ({
+    fraction,
+    x: 20 + 940 * fraction,
+    label: `${(durationS.value * fraction).toFixed(2)} s`,
+  })),
+);
 
 const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments);
 </script>
@@ -83,13 +104,15 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
 
       <template v-else>
         <svg
-          viewBox="0 0 960 520"
+          :viewBox="`0 0 960 ${chartHeight}`"
           class="timeline-svg"
           role="img"
-          aria-label="Downsampled stick, setpoint, and gyro overview with segment overlay"
+          aria-label="Downsampled stick, setpoint, and gyro overview with segment overlay; each lane is auto-scaled and labeled with its unit and value range"
         >
           <g v-for="(lane, index) in lanes" :key="lane.label">
-            <text :x="8" :y="13 + index * 52" class="lane-label">{{ lane.label }}</text>
+            <text :x="8" :y="13 + index * 52" class="lane-label">
+              {{ lane.label }} ({{ lane.unit }}) {{ rangeLabel(lane.series) }}
+            </text>
             <polyline :points="polyline(lane.series)" class="lane-line" />
             <rect
               v-for="segment in visibleSegments"
@@ -101,7 +124,28 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
               :class="segment.confirmedByPilot ? 'seg-rect seg-confirmed' : 'seg-rect seg-hint'"
             />
           </g>
+          <line
+            :x1="20"
+            :y1="lanes.length * 52"
+            x2="960"
+            :y2="lanes.length * 52"
+            class="axis-line"
+          />
+          <text
+            v-for="tick in timeTicks"
+            :key="tick.fraction"
+            :x="tick.x"
+            :y="lanes.length * 52 + 16"
+            :text-anchor="tick.fraction === 0 ? 'start' : tick.fraction === 1 ? 'end' : 'middle'"
+            class="axis-label"
+          >
+            {{ tick.label }}
+          </text>
         </svg>
+        <p class="chart-caption">
+          Time axis in seconds. Every lane is auto-scaled independently; the label shows the
+          unit and the value range. Solid band = confirmed segment, dashed = heuristic suggestion.
+        </p>
 
         <form class="row" @submit.prevent="onAdd">
           <label class="field field-narrow">

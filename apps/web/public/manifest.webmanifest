@@ -2,14 +2,14 @@
   "name": "PilotTune",
   "short_name": "PilotTune",
   "description": "Local-first Betaflight tuning workbench. Files never leave your device.",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": ".",
+  "scope": ".",
   "display": "standalone",
   "background_color": "#0d1117",
   "theme_color": "#0d1117",
   "icons": [
     {
-      "src": "/favicon.svg",
+      "src": "favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

@@ -57,13 +57,33 @@ export {
   buildRawStickStream,
   buildBlackboxRcCommandStream,
   createGamepadCapture,
+  LOW_STICK_RATE_HZ,
+  stickRateWarning,
 } from './capture.js';
 export type {
   BlackboxRcCommandData,
   GamepadCaptureOptions,
+  StickCaptureRates,
   StickCaptureSession,
   WebHidStickAdapter,
 } from './capture.js';
+
+export {
+  createWebHidStickCapture,
+  isWebHidSupported,
+  parseSigned16AxisReport,
+  WebHidError,
+} from './webhid.js';
+export type {
+  HidDeviceFilter,
+  HidDeviceLike,
+  HidInputReport,
+  HidLike,
+  WebHidCaptureOptions,
+  WebHidErrorCode,
+  WebHidStatus,
+  WebHidStickCapture,
+} from './webhid.js';
 
 export { validateStickCaptureRecord, stickCaptureRecordFromStream } from './record.js';
 export type { StickRecordErrorCode, StickRecordMeta, StickRecordValidation } from './record.js';

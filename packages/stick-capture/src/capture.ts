@@ -114,8 +114,43 @@ export interface GamepadCaptureOptions {
   readonly poll: () => QuadStickFrame | null;
   /** Monotonic clock in seconds; injected so tests never touch real timers. */
   readonly clock: () => number;
-  /** Capture source label; 'webhid' is accepted for the future HID adapter. */
+  /** Capture source label; 'webhid' is used by the HID adapter. */
   readonly source?: 'gamepad' | 'webhid';
+}
+
+/** Below this unique axis-update rate, tremor is disabled and CMV degraded. */
+export const LOW_STICK_RATE_HZ = 100;
+
+/**
+ * Honest capture rates: the browser poll rate (rAF or HID poll cadence) and
+ * the rate of unique axis updates (the RX-plateau analog). A 1000 Hz poll
+ * loop says nothing about how often the device actually changes its axes.
+ */
+export interface StickCaptureRates {
+  readonly pollCount: number;
+  readonly axisUpdateCount: number;
+  readonly pollRateHz: number | null;
+  readonly axisUpdateRateHz: number | null;
+  /** True when the update rate is unknown or below LOW_STICK_RATE_HZ. */
+  readonly lowRate: boolean;
+}
+
+/** User-facing warning for a low or unknown unique update rate; null when ok. */
+export function stickRateWarning(rates: StickCaptureRates): string | null {
+  if (rates.axisUpdateRateHz === null) {
+    return `Unique stick update rate is unknown (${rates.pollCount} polls); tremor is disabled and CMV is marked degraded.`;
+  }
+  if (rates.axisUpdateRateHz < LOW_STICK_RATE_HZ) {
+    return `Unique stick update rate ${rates.axisUpdateRateHz.toFixed(1)} Hz is below ${LOW_STICK_RATE_HZ} Hz; tremor is disabled and CMV is marked degraded.`;
+  }
+  return null;
+}
+
+function measuredRateHz(timeS: readonly number[]): number | null {
+  if (timeS.length < 2) return null;
+  const runs = computeRuns(timeS);
+  const rate = computeSampleRateHz(timeS, runs);
+  return Number.isFinite(rate) && rate > 0 ? rate : null;
 }
 
 export interface StickCaptureSession {
@@ -125,6 +160,8 @@ export interface StickCaptureSession {
   finish(): RawStickStream;
   readonly recordedCount: number;
   readonly skippedInvalidCount: number;
+  /** Live snapshot of poll vs unique-update rates. */
+  readonly rates: StickCaptureRates;
 }
 
 function clamp(value: number, low: number, high: number): number {
@@ -132,9 +169,14 @@ function clamp(value: number, low: number, high: number): number {
 }
 
 /**
- * Gamepad stick capture over injected poll/clock edges. Normalization clamps
+ * Stick capture over injected poll/clock edges. Normalization clamps
  * roll/pitch/yaw to [-1, 1] and throttle to [0, 1]; frames with non-finite
  * values or non-increasing timestamps are skipped and counted, never stored.
+ *
+ * The two rates stay separate: `sampleRateHz` is the measured poll cadence,
+ * `effectiveRxRateHz` is the measured cadence of unique axis tuples (the
+ * RX-plateau analog). A high-frequency rAF loop therefore never claims a
+ * high device update rate ([VERIFY] V-5).
  */
 export function createGamepadCapture(options: GamepadCaptureOptions): StickCaptureSession {
   const source = options.source ?? 'gamepad';
@@ -143,8 +185,24 @@ export function createGamepadCapture(options: GamepadCaptureOptions): StickCaptu
   const pitch: number[] = [];
   const yaw: number[] = [];
   const throttle: number[] = [];
+  const pollTimes: number[] = [];
+  const updateTimes: number[] = [];
+  let lastPollTime = Number.NEGATIVE_INFINITY;
   let lastTime = Number.NEGATIVE_INFINITY;
+  let lastFrame: QuadStickFrame | null = null;
   let skipped = 0;
+
+  function ratesNow(): StickCaptureRates {
+    const pollRateHz = measuredRateHz(pollTimes);
+    const axisUpdateRateHz = measuredRateHz(updateTimes);
+    return {
+      pollCount: pollTimes.length,
+      axisUpdateCount: updateTimes.length,
+      pollRateHz,
+      axisUpdateRateHz,
+      lowRate: axisUpdateRateHz === null || axisUpdateRateHz < LOW_STICK_RATE_HZ,
+    };
+  }
 
   return {
     get recordedCount(): number {
@@ -153,7 +211,16 @@ export function createGamepadCapture(options: GamepadCaptureOptions): StickCaptu
     get skippedInvalidCount(): number {
       return skipped;
     },
+    get rates(): StickCaptureRates {
+      return ratesNow();
+    },
     tick(): QuadStickFrame | null {
+      const t = options.clock();
+      // Poll cadence is measured even when poll() has no frame to offer.
+      if (Number.isFinite(t) && t > lastPollTime) {
+        pollTimes.push(t);
+        lastPollTime = t;
+      }
       const frame = options.poll();
       if (frame === null) return null;
       const usable =
@@ -165,7 +232,6 @@ export function createGamepadCapture(options: GamepadCaptureOptions): StickCaptu
         skipped++;
         return null;
       }
-      const t = options.clock();
       // RawStickStream.timeS must be strictly increasing; hold-back duplicates.
       if (!(t > lastTime)) {
         skipped++;
@@ -183,10 +249,24 @@ export function createGamepadCapture(options: GamepadCaptureOptions): StickCaptu
       pitch.push(clamped.pitch);
       yaw.push(clamped.yaw);
       throttle.push(clamped.throttle);
+      if (
+        lastFrame === null ||
+        clamped.roll !== lastFrame.roll ||
+        clamped.pitch !== lastFrame.pitch ||
+        clamped.yaw !== lastFrame.yaw ||
+        clamped.throttle !== lastFrame.throttle
+      ) {
+        updateTimes.push(t);
+        lastFrame = clamped;
+      }
       return clamped;
     },
     finish(): RawStickStream {
-      return buildRawStickStream(source, timeS, roll, pitch, yaw, throttle);
+      const rates = ratesNow();
+      return assembleRawStickStream(source, timeS, roll, pitch, yaw, throttle, {
+        sampleRateHz: rates.pollRateHz ?? 0,
+        effectiveRxRateHz: rates.axisUpdateRateHz,
+      });
     },
   };
 }

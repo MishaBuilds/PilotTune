@@ -25,14 +25,23 @@ import type {
 } from '@pilottune/dsp-engine';
 import {
   createGamepadCapture,
+  createWebHidStickCapture,
   computePilotMetrics,
+  isWebHidSupported,
   stickCaptureRecordFromStream,
+  stickRateWarning,
   validateStickCaptureRecord,
+  LOW_STICK_RATE_HZ,
   MIN_STICK_FIRST_CAPTURE_S,
+  WebHidError,
+  type HidLike,
   type PilotMetrics,
   type QuadStickFrame,
   type RawStickStream,
+  type StickCaptureRates,
   type StickCaptureSession,
+  type WebHidStatus,
+  type WebHidStickCapture,
 } from '@pilottune/stick-capture';
 import {
   buildChangePlan,
@@ -78,6 +87,8 @@ import {
   type ProjectExport,
 } from '../lib/session-record.js';
 import { parseLogFile } from '../lib/parse-log.js';
+import { DEMO_RACE_BACKUP, DEMO_WHOOP_BACKUP, DEMO_WHOOP_STICK_JSON } from '../demo/demo-assets.js';
+import { DEMO_RACE_SEGMENTS, DEMO_WHOOP_QUESTIONNAIRE, demoRaceLogBytes } from '../demo/demo.js';
 
 export const MANEUVER_KINDS: readonly ManeuverKind[] = [
   'hover',
@@ -192,9 +203,28 @@ export const useSessionStore = defineStore('session', () => {
   const stickStream = shallowRef<RawStickStream | null>(null);
   const stickMetrics = shallowRef<PilotMetrics | null>(null);
   const questionnaire = shallowRef<FlightSymptomQuestionnaire | null>(null);
+  const captureSource = ref<'gamepad' | 'webhid'>('gamepad');
+  const captureRates = shallowRef<StickCaptureRates | null>(null);
+  const captureStatus = ref<WebHidStatus | null>(null);
+  const captureWarning = computed(() =>
+    captureRates.value === null ? null : stickRateWarning(captureRates.value),
+  );
+  const webHidSupported = computed(
+    () =>
+      typeof navigator !== 'undefined' &&
+      isWebHidSupported(navigator as Navigator & { hid?: unknown }),
+  );
   let captureSession: StickCaptureSession | null = null;
+  let hidCapture: WebHidStickCapture | null = null;
+  let captureOpening = false;
   let captureStart = 0;
   let captureRaf = 0;
+
+  // ---------- demos ----------
+  const demoBusy = ref<'race' | 'whoop' | null>(null);
+  const demoError = ref<string | null>(null);
+  const demoNotice = ref<string | null>(null);
+  let demoAutoPlan = false;
 
   // ---------- plan / project ----------
   const plan = shallowRef<ChangePlan | null>(null);
@@ -401,6 +431,10 @@ export const useSessionStore = defineStore('session', () => {
       hintsQuality.value = message.hintsQuality;
       analysisBusy.value = false;
       analysisDone.value = true;
+      if (demoAutoPlan) {
+        demoAutoPlan = false;
+        buildPlanNow();
+      }
     };
     // A failed deserialization must not leave the UI stuck in "computing".
     worker.onmessageerror = () => {
@@ -538,15 +572,41 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   // ---------- stick capture ----------
-  function startCapture(): void {
-    if (capturing.value) return;
+  async function startCapture(source: 'gamepad' | 'webhid' = captureSource.value): Promise<void> {
+    if (capturing.value || captureOpening) return;
+    captureOpening = true;
+    captureSource.value = source;
+    captureError.value = null;
+    captureRates.value = null;
+    captureStatus.value = null;
+    if (source === 'webhid') {
+      const hid =
+        typeof navigator === 'undefined'
+          ? null
+          : ((navigator as Navigator & { hid?: HidLike }).hid ?? null);
+      const adapter = createWebHidStickCapture({
+        hid,
+        onStatus: (status) => {
+          captureStatus.value = status;
+        },
+      });
+      try {
+        await adapter.open();
+      } catch (error) {
+        captureError.value =
+          error instanceof WebHidError ? `${error.code}: ${error.message}` : String(error);
+        captureOpening = false;
+        return;
+      }
+      hidCapture = adapter;
+    }
     captureSession = createGamepadCapture({
-      poll: readGamepadFrame,
+      poll: source === 'webhid' ? () => hidCapture?.poll() ?? null : readGamepadFrame,
       clock: () => performance.now() / 1000,
+      source,
     });
     captureSamples.value = 0;
     captureElapsedS.value = 0;
-    captureError.value = null;
     captureInsufficient.value = false;
     capturing.value = true;
     captureStart = performance.now();
@@ -554,10 +614,12 @@ export const useSessionStore = defineStore('session', () => {
       if (captureSession === null) return;
       captureSession.tick();
       captureSamples.value = captureSession.recordedCount;
+      captureRates.value = captureSession.rates;
       captureElapsedS.value = (performance.now() - captureStart) / 1000;
       captureRaf = requestAnimationFrame(tick);
     };
     captureRaf = requestAnimationFrame(tick);
+    captureOpening = false;
   }
 
   function stopCapture(): void {
@@ -566,7 +628,17 @@ export const useSessionStore = defineStore('session', () => {
     capturing.value = false;
     const session = captureSession;
     captureSession = null;
+    const deviceLabel =
+      captureSource.value === 'webhid'
+        ? (hidCapture?.deviceLabel ?? 'WebHID device')
+        : 'Gamepad API device';
+    if (hidCapture !== null) {
+      void hidCapture.close();
+      hidCapture = null;
+    }
     if (session === null) return;
+    const rates = session.rates;
+    captureRates.value = rates;
     const stream = session.finish();
     stickStream.value = stream;
     const durationS =
@@ -577,7 +649,7 @@ export const useSessionStore = defineStore('session', () => {
     captureRecord.value = stickCaptureRecordFromStream(stream, {
       id: `capture-${Date.now()}`,
       capturedAt: new Date().toISOString(),
-      deviceLabel: 'Gamepad API device',
+      deviceLabel,
     });
   }
 
@@ -599,6 +671,14 @@ export const useSessionStore = defineStore('session', () => {
     const record = parsed as StickCaptureRecord;
     captureRecord.value = record;
     captureInsufficient.value = record.durationS < MIN_STICK_FIRST_CAPTURE_S;
+    const updateRate = record.timebase.effectiveRxRateHz;
+    captureRates.value = {
+      pollCount: record.sampleCount,
+      axisUpdateCount: record.sampleCount,
+      pollRateHz: record.timebase.sampleRateHz,
+      axisUpdateRateHz: updateRate,
+      lowRate: updateRate === null || updateRate < LOW_STICK_RATE_HZ,
+    };
   }
 
   function computeStickFirstMetrics(): void {
@@ -612,6 +692,96 @@ export const useSessionStore = defineStore('session', () => {
 
   function setQuestionnaire(next: FlightSymptomQuestionnaire): void {
     questionnaire.value = next;
+  }
+
+  // ---------- one-click demos ----------
+  /**
+   * Full Loop demo: loads the paired 2026.12 backup + compact binary log,
+   * applies scripted demo labels (not heuristics), runs the worker analysis,
+   * and builds the plan when the worker result arrives.
+   */
+  async function loadRaceDemo(): Promise<void> {
+    if (demoBusy.value !== null) return;
+    demoBusy.value = 'race';
+    demoError.value = null;
+    demoNotice.value = null;
+    try {
+      setMode('full-loop');
+      setProfile('5-inch-racing');
+      await loadBackupText(DEMO_RACE_BACKUP);
+      if (backup.value === null) {
+        demoError.value = 'Demo backup was rejected by the firmware gate.';
+        return;
+      }
+      const bytes = demoRaceLogBytes();
+      const file = new File([bytes as unknown as BlobPart], 'demo-5inch-race.bbl', {
+        type: 'application/octet-stream',
+      });
+      await loadLogFile(file);
+      if (parseState.value !== 'done') {
+        demoError.value = 'Demo log did not parse; see the log panel for the diagnostic.';
+        return;
+      }
+      segments.value = DEMO_RACE_SEGMENTS;
+      demoAutoPlan = true;
+      runAnalysis();
+      demoNotice.value =
+        '5-inch race demo loaded: paired backup + binary log, scripted demo labels, worker analysis running.';
+    } finally {
+      demoBusy.value = null;
+    }
+  }
+
+  /**
+   * Stick-First demo: BF 4.5 whoop backup (dshot_idle_value + RPM keys), the
+   * committed 60 Hz stick capture, and a scripted questionnaire. The 60 Hz
+   * capture honestly degrades tremor/CMV and the plan shows its safe delta.
+   */
+  async function loadWhoopDemo(): Promise<void> {
+    if (demoBusy.value !== null) return;
+    demoBusy.value = 'whoop';
+    demoError.value = null;
+    demoNotice.value = null;
+    try {
+      setMode('stick-first');
+      setProfile('tinywhoop-1s');
+      await loadBackupText(DEMO_WHOOP_BACKUP);
+      if (backup.value === null) {
+        demoError.value = 'Demo backup was rejected by the firmware gate.';
+        return;
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(DEMO_WHOOP_STICK_JSON);
+      } catch {
+        demoError.value = 'Demo stick capture is not valid JSON.';
+        return;
+      }
+      const validation = validateStickCaptureRecord(parsed);
+      if (!validation.ok) {
+        demoError.value = `${validation.code}: ${validation.message}`;
+        return;
+      }
+      const record = parsed as StickCaptureRecord;
+      stickStream.value = validation.stream;
+      captureRecord.value = record;
+      captureInsufficient.value = record.durationS < MIN_STICK_FIRST_CAPTURE_S;
+      const updateRate = record.timebase.effectiveRxRateHz;
+      captureRates.value = {
+        pollCount: record.sampleCount,
+        axisUpdateCount: record.sampleCount,
+        pollRateHz: record.timebase.sampleRateHz,
+        axisUpdateRateHz: updateRate,
+        lowRate: updateRate === null || updateRate < LOW_STICK_RATE_HZ,
+      };
+      questionnaire.value = DEMO_WHOOP_QUESTIONNAIRE;
+      computeStickFirstMetrics();
+      buildPlanNow();
+      demoNotice.value =
+        'TinyWhoop demo loaded: BF 4.5 backup + 60 Hz stick capture; tremor is disabled and CMV is degraded by design.';
+    } finally {
+      demoBusy.value = null;
+    }
   }
 
   // ---------- plan ----------
@@ -757,8 +927,16 @@ export const useSessionStore = defineStore('session', () => {
     captureInsufficient,
     captureError,
     captureRecord,
+    captureSource,
+    captureRates,
+    captureWarning,
+    captureStatus,
+    webHidSupported,
     stickMetrics,
     questionnaire,
+    demoBusy,
+    demoError,
+    demoNotice,
     plan,
     planBlockers,
     sameSession,
@@ -785,6 +963,8 @@ export const useSessionStore = defineStore('session', () => {
     importCaptureFile,
     computeStickFirstMetrics,
     setQuestionnaire,
+    loadRaceDemo,
+    loadWhoopDemo,
     buildPlanNow,
     exportSession,
     importProjectFile,

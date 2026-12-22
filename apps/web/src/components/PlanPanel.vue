@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import type { CraftProfile } from '@pilottune/tuner-rules';
 import { cliBlockText, rollbackBlockText } from '../lib/cli-text';
-import { copyText } from '../lib/clipboard';
+import { copyText, isClipboardAvailable } from '../lib/clipboard';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
@@ -15,6 +15,7 @@ const PROFILES: readonly CraftProfile[] = [
 ];
 
 const copyState = ref<'idle' | 'copied' | 'fallback'>('idle');
+const clipboardReady = isClipboardAvailable();
 const cliText = computed(() => (store.plan !== null ? cliBlockText(store.plan) : ''));
 const rollbackText = computed(() => (store.plan !== null ? rollbackBlockText(store.plan) : ''));
 
@@ -124,6 +125,10 @@ function selectFallback(event: Event): void {
               Copy Rollback
             </button>
           </div>
+          <p v-if="!clipboardReady" class="empty">
+            Clipboard API is unavailable in this browser context. Copy buttons will show
+            selectable text instead.
+          </p>
           <p v-if="copyState === 'copied'" class="empty">Copied to clipboard.</p>
           <template v-if="copyState === 'fallback'">
             <p class="empty">

@@ -2,7 +2,16 @@
 
 Local-first Betaflight tuning workbench for FPV pilots. PilotTune reads a `diff all` backup, Blackbox logs (`.bbl` / `.bfl`), and stick input to produce explainable tuning steps with a copyable CLI block and rollback block. Everything runs in your browser — no backend, no account, no upload.
 
-> **Status: v0.1 complete (PR-0…PR-5).** Full Loop Mode (backup gate, streaming log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, gamepad stick capture, symptom questionnaire, safe deltas) are implemented. There is no FC write path: you paste the CLI yourself.
+> **Status: v0.1 implemented through PR-7.** Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. There is no FC write path: you paste the CLI yourself. PR-8 remains: real-log verification (`V-3`) and real-device verification (`V-5`).
+
+## Trying it instantly
+
+`pnpm dev` opens the workbench with two one-click demos on the start screen, no files needed:
+
+- **Try Demo: 5" Race** loads a paired BF 2026.12 `diff all` and a compact binary `.bbl` through the Full Loop pipeline (parse in Worker, demo labels, analysis, plan).
+- **Try Demo: 1S TinyWhoop** loads a BF 4.5 `diff all` with `dshot_idle_value` and RPM keys plus a 60 Hz synthetic stick capture, showing honest degradation (tremor disabled, CMV degraded) and the safe plan delta.
+
+Both demos use committed synthetic, seeded data. They are not a substitute for a real log or a real radio.
 
 ## Trying the test fixtures
 
@@ -86,6 +95,9 @@ Open research items are tracked as `[VERIFY]` in the PRD and related documents. 
 | PR-3 | `stick-capture`: stick capture and continuous-time `CPR` / `CMV` / `MDI`; RX-rate detection |
 | PR-4 | `tuner-rules`: BF 4.5 / 2025.12 / 2026.12+ adapters, same-session gate, conflict resolver |
 | PR-5 | `apps/web`: import, manual labels, report, copy CLI, JSON export/import |
+| PR-6 | `bb-parser`: binary Blackbox decoder, auto-detect, binary fixtures, opt-in real-log test |
+| PR-7 | `stick-capture` + `apps/web`: WebHID adapter, honest poll/update rates, one-click demos, UI polish, subpath PWA |
+| PR-8 | Release hardening: real-log verification (`V-3`, `PILOTTUNE_REAL_LOGS`) and real-device verification (`V-5`) |
 
 ## License and clean-room policy
 

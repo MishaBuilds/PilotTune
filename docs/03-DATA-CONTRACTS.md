@@ -386,7 +386,8 @@ export interface StreamTimebase {
   readonly sampleRateHz: number;
   /**
    * Measured effective update rate:
-   * - RawStickStream: measured capture/poll rate.
+   * - RawStickStream: measured unique axis-update rate (the RX-plateau
+   *   analog); sampleRateHz stays the measured browser poll rate.
    * - BlackboxRcCommandStream: RX update rate from plateau detection.
    * - SetpointStream / GyroStream: null unless an update rate is measurable.
    */
@@ -508,7 +509,7 @@ export interface QuadStickFrame {
 - `SetpointStream` is post-rates and post-RC-smoothing, in `deg/s` body frame. It is the only pilot-rate input for Step Response and `Roll+Yaw`.
 - `GyroStream` is the response signal. Never substitute gyro for setpoint or `rcCommand` for setpoint.
 - A Blackbox stream **must** be built only after the version gate. Missing fields result in a typed diagnostic, not zeros.
-- `RawStickStream.timebase.effectiveRxRateHz` reports the measured capture/poll rate, not an assumed hardware rate. `BlackboxRcCommandStream.timebase.effectiveRxRateHz` equals `rx.effectiveRxRateHz`.
+- `RawStickStream.timebase.sampleRateHz` is the measured browser poll rate. `effectiveRxRateHz` is the measured unique axis-update rate for live capture (the RX-plateau analog); a producer without separate update evidence may set it equal to the measured sample rate. Neither is an assumed hardware rate. `BlackboxRcCommandStream.timebase.effectiveRxRateHz` equals `rx.effectiveRxRateHz`.
 - `RcCommandScale`, gyro full scale, and motor normalization are raw-to-standard conversions. Their exact source/values are `[VERIFY] V-8`. A scale with `verified !== true`, `fullScaleDps === null`, or `scaleSource === 'unavailable'` is treated as unavailable, never as a guessed default.
 - No stream mixes frames from different timebases without resampling and recording the resample step. `FftReport` and `StepResponseReport` carry a `ResampleInfo` record.
 
