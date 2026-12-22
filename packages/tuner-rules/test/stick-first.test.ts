@@ -3,6 +3,7 @@ import {
   buildHardwareAudit,
   buildStickFirstAudit,
   buildChangePlan,
+  motorIdleKeyName,
   STICK_FIRST_ITEM_ORDER,
 } from '../src/index.js';
 import type { ChangePlanInput, StickFirstAudit } from '../src/index.js';
@@ -19,6 +20,7 @@ const CREATED_AT = '2026-12-22T12:00:00.000Z';
 const COMPLETE_45 = [
   'set craft_name = Mach1',
   'set motor_poles = 14',
+  'set dshot_bidir = ON',
   'set rpm_filter_harmonics = 1',
   'set rpm_filter_q = 500',
   'set rpm_filter_lpf_hz = 150',
@@ -27,10 +29,19 @@ const COMPLETE_45 = [
   'set dyn_idle_p_gain = 50',
   'set dyn_idle_i_gain = 7',
   'set dyn_idle_max_increase = 45',
+  'set dshot_idle_value = 550',
   'set thrust_linear = ON',
   'set vbat_sag_compensation = 0',
   'set yaw_spin_recovery = ON',
   'set feedforward_jitter_factor = 0',
+];
+
+/** 2025.12+ adds these RPM-filter keys and renames motor idle. */
+const COMPLETE_MODERN = [
+  ...COMPLETE_45,
+  'set rpm_filter_weights = 80,80,80',
+  'set rpm_filter_min_hz = 80',
+  'set motor_idle = 550',
 ];
 
 /** docs/03 section 2.2: StickFirstAudit item coverage and key resolution. */
@@ -48,6 +59,7 @@ describe('stick-first audit', () => {
     const audit = buildStickFirstAudit(backup);
     const rpmItem = audit.items.find((item) => item.id === 'rpm-filters');
     expect(rpmItem?.cliKeys).toEqual([
+      'dshot_bidir',
       'rpm_filter_harmonics',
       'rpm_filter_q',
       'rpm_filter_lpf_hz',
@@ -55,6 +67,22 @@ describe('stick-first audit', () => {
     ]);
     expect(rpmItem?.presence).toBe('present');
     expect(rpmItem?.rawSummary).toContain('rpm_filter_lpf_hz=150');
+  });
+
+  it('resolves the family-specific motor idle key: dshot_idle_value vs motor_idle', () => {
+    const idle45 = buildStickFirstAudit(makeBackup(COMPLETE_45, '4.5', NO_IDENTITY));
+    expect(motorIdleKeyName('4.5')).toBe('dshot_idle_value');
+    expect(idle45.items.find((item) => item.id === 'dyn-idle')?.cliKeys).toContain('dshot_idle_value');
+
+    const modern = buildStickFirstAudit(makeBackup(COMPLETE_45, '2025.12', NO_IDENTITY));
+    expect(motorIdleKeyName('2025.12')).toBe('motor_idle');
+    expect(motorIdleKeyName('2026.12+')).toBe('motor_idle');
+    const modernIdle = modern.items.find((item) => item.id === 'dyn-idle');
+    expect(modernIdle?.cliKeys).toContain('motor_idle');
+    expect(modernIdle?.cliKeys).not.toContain('dshot_idle_value');
+    // The 4.5 backup has no motor_idle: missing stays missing, no default.
+    expect(modernIdle?.issues.map((issue) => issue.key)).toContain('motor_idle');
+    expect(modernIdle?.values.find((value) => value.key === 'motor_idle')).toBeUndefined();
   });
 
   it('firmware-version uses the gated raw version and no CLI keys', () => {
@@ -73,9 +101,9 @@ describe('stick-first audit', () => {
     expect(rpmItem?.presence).toBe('missing');
     expect(rpmItem?.rawSummary).toBeNull();
     expect(rpmItem?.issues.every((issue) => issue.code === 'MISSING_CLI_KEY')).toBe(true);
-    expect(rpmItem?.issues).toHaveLength(4);
+    expect(rpmItem?.issues).toHaveLength(5);
     const dynIdle = audit.items.find((item) => item.id === 'dyn-idle');
-    expect(dynIdle?.issues).toHaveLength(4);
+    expect(dynIdle?.issues).toHaveLength(5);
   });
 
   it('a partially present item keeps found values and flags only the absent keys', () => {
@@ -90,14 +118,23 @@ describe('stick-first audit', () => {
     expect(dynIdle?.issues.map((issue) => issue.key)).toEqual([
       'dyn_idle_i_gain',
       'dyn_idle_max_increase',
+      'dshot_idle_value',
     ]);
     expect(dynIdle?.presence).toBe('missing');
   });
 
-  it('the 2025.12 family resolves the same key table behind the [VERIFY] gate', () => {
-    const audit = buildStickFirstAudit(makeBackup(COMPLETE_45, '2025.12', NO_IDENTITY));
+  it('the 2025.12 family resolves the modern RPM-filter key table', () => {
+    const audit = buildStickFirstAudit(makeBackup(COMPLETE_MODERN, '2025.12', NO_IDENTITY));
     const rpmItem = audit.items.find((item) => item.id === 'rpm-filters');
-    expect(rpmItem?.cliKeys[0]).toBe('rpm_filter_harmonics');
+    expect(rpmItem?.cliKeys).toEqual([
+      'dshot_bidir',
+      'rpm_filter_harmonics',
+      'rpm_filter_q',
+      'rpm_filter_lpf_hz',
+      'rpm_filter_fade_range_hz',
+      'rpm_filter_weights',
+      'rpm_filter_min_hz',
+    ]);
     expect(rpmItem?.presence).toBe('present');
   });
 
@@ -302,6 +339,41 @@ describe('stick-first plan flow', () => {
     if (!result.ok) return;
     expect(
       result.plan.diagnostics.some((d) => d.code === 'MOTOR_POLES_REVIEW'),
+    ).toBe(true);
+  });
+
+  it('warns when dshot_bidir is ON but rpm_filter_harmonics is 0', () => {
+    const lines = COMPLETE_45.map((line) =>
+      line.startsWith('set rpm_filter_harmonics') ? 'set rpm_filter_harmonics = 0' : line,
+    );
+    const backup = makeBackup(lines, '4.5', LOG_IDENTITY.identity);
+    const result = buildChangePlan(
+      stickFirstInput({ backup, stickFirstAudit: buildStickFirstAudit(backup) }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(
+      result.plan.diagnostics.some(
+        (d) => d.code === 'PROFILE_WEIGHT_DECISION' && d.key === 'rpm_filter_harmonics',
+      ),
+    ).toBe(true);
+    expect(result.plan.deltas.find((d) => d.key.startsWith('rpm_filter'))).toBeUndefined();
+  });
+
+  it('warns when rpm_filter_harmonics > 0 but dshot_bidir is OFF', () => {
+    const lines = COMPLETE_45.map((line) =>
+      line.startsWith('set dshot_bidir') ? 'set dshot_bidir = OFF' : line,
+    );
+    const backup = makeBackup(lines, '4.5', LOG_IDENTITY.identity);
+    const result = buildChangePlan(
+      stickFirstInput({ backup, stickFirstAudit: buildStickFirstAudit(backup) }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(
+      result.plan.diagnostics.some(
+        (d) => d.code === 'PROFILE_WEIGHT_DECISION' && d.key === 'dshot_bidir',
+      ),
     ).toBe(true);
   });
 });

@@ -35,3 +35,13 @@ Both `.bbl` fixtures carry the `PilotTune-SYNTH-1` scale headers (`rc_full_scale
 | `cli/bf-2026.12/bf-2026.12-synthetic-basic.diff-all.txt` (+ `.meta.json`) | Matching 2026.12 backup: `d_*`/`d_max_*` keys, `feedforward = 0`, `motor_poles = 12`, yaw-hold keys |
 
 Regenerate with `node fixtures/generators/gen-bf45-basic.mjs` and `node fixtures/generators/gen-bf202612-basic.mjs` (shared helpers in `fixtures/generators/synthetic-lib.mjs`). Generators assert the 250 KB limit and write the `.meta.json` sidecars with the SHA-256. The 2026.12 layout is provisional until `[VERIFY] V-3` closes; each `.meta.json` says so.
+
+Committed PR-6 binary fixtures (synthetic, seeded, Apache-2.0, under 250 KB; spec-accurate encoder in `fixtures/generators/binary-lib.mjs`, ADR-007):
+
+| File | Purpose |
+| --- | --- |
+| `blackbox/bf-4.5-binary-basic.bbl` (+ `.meta.json`) | BF 4.5 binary frames: every supported encoding, `S` slow frame, sync-beep event, end-of-log |
+| `blackbox/bf-2026.12-binary-basic.bbl` (+ `.meta.json`) | 2026.12 binary header and family gate |
+| `blackbox/bf-2026.12-binary-multi.bbl` (+ `.meta.json`) | Two sessions in one `.bbl` with ignored inter-session bytes |
+
+Regenerate with `node fixtures/generators/gen-binary-basic.mjs`. These prove encoder/decoder agreement with the public format spec, not byte equality with real hardware: `[VERIFY] V-3` stays open until `pnpm test:real` is documented against local real logs (`PILOTTUNE_REAL_LOGS`, never committed).

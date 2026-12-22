@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Normative for PR-1…PR-5; version 0.1 |
+| Status | Normative for PR-1…PR-6; version 0.1 |
 | Date | 2026-12-22 |
 | Language | TypeScript, strict |
 | Related | `docs/02-ARCHITECTURE.md`, `docs/04-ALGORITHMS-AND-TESTPACK.md` |

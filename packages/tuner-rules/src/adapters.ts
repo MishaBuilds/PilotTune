@@ -55,17 +55,44 @@ export const FF_KEYS = {
   yawHoldTime: 'feedforward_yaw_hold_time',
 } as const;
 
-// [VERIFY] The rpm_filter_* key set below is verified for BF 4.5. The same
-// names are used for 2025.12 / 2026.12+ behind this per-family table, but
-// their presence in those families is NOT yet verified against a real CLI
-// dump. An absent key degrades to a MISSING_CLI_KEY diagnostic in the
-// StickFirstAudit, which is the safe path; nothing is invented.
-const RPM_FILTER_KEYS: readonly string[] = [
+// RPM-filter CLI keys confirmed for BF 4.5 (public Betaflight CLI facts)
+// and re-confirmed against the 2025.12 CLI documentation for
+// 2025.12 / 2026.12+ (`dshot_bidir`, `motor_poles`, `rpm_filter_harmonics`
+// 0-3, `rpm_filter_weights`, `rpm_filter_q`, `rpm_filter_min_hz`,
+// `rpm_filter_fade_range_hz`, `rpm_filter_lpf_hz`). An absent key still
+// degrades to a MISSING_CLI_KEY diagnostic in the StickFirstAudit, which
+// is the safe path; nothing is invented.
+const RPM_FILTER_KEYS_45: readonly string[] = [
+  'dshot_bidir',
   'rpm_filter_harmonics',
   'rpm_filter_q',
   'rpm_filter_lpf_hz',
   'rpm_filter_fade_range_hz',
 ];
+
+// 2025.12+ adds `rpm_filter_weights` and `rpm_filter_min_hz`.
+const RPM_FILTER_KEYS_MODERN: readonly string[] = [
+  ...RPM_FILTER_KEYS_45,
+  'rpm_filter_weights',
+  'rpm_filter_min_hz',
+];
+
+/**
+ * Motor idle output key. Renamed between families (public Betaflight CLI
+ * fact): BF 4.5 `dshot_idle_value` (default 550, 700 brushed), BF 2025.12+
+ * `motor_idle`. Defaults are documentation facts only; a missing key is
+ * never filled with a default.
+ */
+export const MOTOR_IDLE_KEYS: Readonly<Record<BetaflightFamily, string>> = {
+  '4.5': 'dshot_idle_value',
+  '2025.12': 'motor_idle',
+  '2026.12+': 'motor_idle',
+};
+
+/** Resolve the family's motor idle CLI key; never guess a value. */
+export function motorIdleKeyName(family: BetaflightFamily): string {
+  return MOTOR_IDLE_KEYS[family];
+}
 
 /** Known-safe dyn-idle CLI keys (docs/01-PRD.md section 7, FR-7). */
 const DYN_IDLE_KEYS: readonly string[] = [
@@ -78,32 +105,35 @@ const DYN_IDLE_KEYS: readonly string[] = [
 /**
  * Per-family StickFirstAudit CLI key table. `firmware-version` carries no CLI
  * key; it uses the gated raw version text. Generic code never guesses key
- * names; it always resolves through this table.
+ * names; it always resolves through this table. The `dyn-idle` item also
+ * carries the family's motor idle key (`dshot_idle_value` on 4.5,
+ * `motor_idle` on 2025.12+) because static and dynamic idle are reviewed
+ * together before idle-adjacent advice.
  */
 const STICK_FIRST_KEYS: Readonly<Record<BetaflightFamily, Readonly<Record<StickFirstAuditItemId, readonly string[]>>>> = {
   '4.5': {
     'firmware-version': [],
-    'rpm-filters': RPM_FILTER_KEYS,
+    'rpm-filters': RPM_FILTER_KEYS_45,
     'motor-poles': ['motor_poles'],
-    'dyn-idle': DYN_IDLE_KEYS,
+    'dyn-idle': [...DYN_IDLE_KEYS, MOTOR_IDLE_KEYS['4.5']],
     'thrust-linear': ['thrust_linear'],
     'vbat-sag-compensation': ['vbat_sag_compensation'],
     'yaw-spin-recovery': ['yaw_spin_recovery'],
   },
   '2025.12': {
     'firmware-version': [],
-    'rpm-filters': RPM_FILTER_KEYS, // [VERIFY] see note above
+    'rpm-filters': RPM_FILTER_KEYS_MODERN,
     'motor-poles': ['motor_poles'],
-    'dyn-idle': DYN_IDLE_KEYS,
+    'dyn-idle': [...DYN_IDLE_KEYS, MOTOR_IDLE_KEYS['2025.12']],
     'thrust-linear': ['thrust_linear'],
     'vbat-sag-compensation': ['vbat_sag_compensation'],
     'yaw-spin-recovery': ['yaw_spin_recovery'],
   },
   '2026.12+': {
     'firmware-version': [],
-    'rpm-filters': RPM_FILTER_KEYS, // [VERIFY] see note above
+    'rpm-filters': RPM_FILTER_KEYS_MODERN,
     'motor-poles': ['motor_poles'],
-    'dyn-idle': DYN_IDLE_KEYS,
+    'dyn-idle': [...DYN_IDLE_KEYS, MOTOR_IDLE_KEYS['2026.12+']],
     'thrust-linear': ['thrust_linear'],
     'vbat-sag-compensation': ['vbat_sag_compensation'],
     'yaw-spin-recovery': ['yaw_spin_recovery'],

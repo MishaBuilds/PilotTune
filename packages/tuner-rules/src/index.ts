@@ -14,6 +14,8 @@ export {
   bf45Adapter,
   dTermKeyNames,
   stickFirstCliKeys,
+  motorIdleKeyName,
+  MOTOR_IDLE_KEYS,
   FF_KEYS,
   AXES,
 } from './adapters.js';

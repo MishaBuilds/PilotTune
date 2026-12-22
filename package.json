@@ -14,6 +14,7 @@
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
+    "test:real": "pnpm --filter @pilottune/bb-parser exec vitest run test/real-logs.test.ts",
     "lint": "eslint .",
     "check:gpl": "node scripts/check-license-headers.mjs"
   },

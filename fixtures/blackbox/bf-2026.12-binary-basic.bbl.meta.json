@@ -1,0 +1,26 @@
+{
+  "file": "bf-2026.12-binary-basic.bbl",
+  "provenance": "synthetic",
+  "generator": "fixtures/generators/gen-binary-basic.mjs",
+  "license": "Apache-2.0",
+  "frameCount": 3000,
+  "sampleRateHz": 2000,
+  "limitations": [
+    "Spec-accurate synthetic binary log encoded from the public Blackbox format documentation (ADR-007); not captured from real hardware.",
+    "Synthetic values; do not use as DSP metric goldens.",
+    "Field layout mirrors documented modern Betaflight main frames; real-log equality stays [VERIFY] V-3."
+  ],
+  "verify": [
+    "V-3: binary layout fidelity awaits validation on real .bbl/.bfl logs (pnpm test:real).",
+    "V-8: the PilotTune-SYNTH-1 scale headers are verified by construction for this synthetic family only; real Betaflight logs remain unverified."
+  ],
+  "seed": 20261202,
+  "family": "2026.12+",
+  "identity": {
+    "craft_name": "PT-BIN-26",
+    "build_date": "2026-12-21T12:00:00Z",
+    "git_hash": "a1b2c3d"
+  },
+  "byteLength": 80361,
+  "sha256": "93e5c08f3c6ddde6d657ba44d224af92e9059d34c9413397087db641a68df7fd"
+}

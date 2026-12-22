@@ -185,6 +185,40 @@ function lookupSetting(backup: RawCliBackup, key: string): ParsedCliSetting | nu
 }
 
 /**
+ * RPM-filter configuration diagnostics for both modes. Warning-only, never
+ * deltas. Public Betaflight CLI facts: RPM filters need bidirectional DShot
+ * (`dshot_bidir = ON`) and a non-zero `rpm_filter_harmonics` (0-3); with
+ * either side off, the RPM filter does nothing. Missing keys are never
+ * guessed: the audit already reports them as MISSING_CLI_KEY.
+ */
+export function rpmFilterDiagnostics(backup: RawCliBackup): PlanDiagnostic[] {
+  const diagnostics: PlanDiagnostic[] = [];
+  const bidir = lookupSetting(backup, 'dshot_bidir');
+  const harmonics = toNumericSetting(lookupSetting(backup, 'rpm_filter_harmonics'));
+  const bidirOn = bidir !== null && !isCliOff(bidir);
+  if (bidir !== null && bidirOn && harmonics !== null && harmonics.value === 0) {
+    diagnostics.push(
+      diag(
+        'PROFILE_WEIGHT_DECISION',
+        'warning',
+        'rpm_filter_harmonics',
+        'dshot_bidir is ON but rpm_filter_harmonics = 0: the RPM filter is disabled; review harmonics (0-3) before RPM-filter advice',
+      ),
+    );
+  } else if (bidir !== null && !bidirOn && harmonics !== null && harmonics.value > 0) {
+    diagnostics.push(
+      diag(
+        'PROFILE_WEIGHT_DECISION',
+        'warning',
+        'dshot_bidir',
+        `rpm_filter_harmonics = ${harmonics.value} but dshot_bidir is OFF: RPM filters cannot run without bidirectional DShot; review dshot_bidir`,
+      ),
+    );
+  }
+  return diagnostics;
+}
+
+/**
  * Stick-First questionnaire rules (docs/01 section 6.2 step 4). Only safe,
  * explainable changes; when evidence is weak the rule emits a diagnostic.
  */

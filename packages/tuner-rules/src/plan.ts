@@ -27,6 +27,7 @@ import {
   motorPolesDiagnostics,
   questionnaireRules,
   resolveProposals,
+  rpmFilterDiagnostics,
   thrustLinearRule,
 } from './rules.js';
 import {
@@ -210,6 +211,7 @@ export function buildChangePlan(input: ChangePlanInput): BuildChangePlanResult {
     );
   }
   diagnostics.push(...motorPolesDiagnostics(hardwareAudit));
+  diagnostics.push(...rpmFilterDiagnostics(backup));
 
   const blockers =
     input.mode === 'full-loop'

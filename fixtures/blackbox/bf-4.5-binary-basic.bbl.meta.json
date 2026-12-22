@@ -1,0 +1,26 @@
+{
+  "file": "bf-4.5-binary-basic.bbl",
+  "provenance": "synthetic",
+  "generator": "fixtures/generators/gen-binary-basic.mjs",
+  "license": "Apache-2.0",
+  "frameCount": 3000,
+  "sampleRateHz": 2000,
+  "limitations": [
+    "Spec-accurate synthetic binary log encoded from the public Blackbox format documentation (ADR-007); not captured from real hardware.",
+    "Synthetic values; do not use as DSP metric goldens.",
+    "Field layout mirrors documented modern Betaflight main frames; real-log equality stays [VERIFY] V-3."
+  ],
+  "verify": [
+    "V-3: binary layout fidelity awaits validation on real .bbl/.bfl logs (pnpm test:real).",
+    "V-8: the PilotTune-SYNTH-1 scale headers are verified by construction for this synthetic family only; real Betaflight logs remain unverified."
+  ],
+  "seed": 45261201,
+  "family": "4.5",
+  "identity": {
+    "craft_name": "PT-BIN-45",
+    "build_date": "2026-12-20T10:00:00Z",
+    "git_hash": "5f3a91c"
+  },
+  "byteLength": 80311,
+  "sha256": "4d71c8411f47a2592474e47718ce5a5b956b66b4029a1c8a8d1b7b67a192ef98"
+}

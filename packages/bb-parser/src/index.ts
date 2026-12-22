@@ -61,6 +61,29 @@ export type { LogIdentitySource } from './same-session.js';
 
 export { TextBlackboxParser } from './text-parser.js';
 
+export { BinaryBlackboxParser } from './binary-parser.js';
+export type { FrameOutcome } from './binary-parser.js';
+
+export { AutoDetectBlackboxParser } from './auto-parser.js';
+
+export {
+  ByteStream,
+  isFrameMarker,
+  signExtend,
+  wrap32,
+  toUnsigned32,
+  zigzagDecode,
+  LOG_START_MARKER,
+  END_OF_LOG_TEXT,
+  FRAME_E,
+  FRAME_G,
+  FRAME_H,
+  FRAME_I,
+  FRAME_P,
+  FRAME_S,
+} from './binary-format.js';
+export type { VarIntResult } from './binary-format.js';
+
 export {
   createParserWorkerHandler,
   MAX_UNACKED_CHUNKS,

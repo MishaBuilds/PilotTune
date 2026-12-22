@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Normative for PR-1…PR-5; version 0.1 |
+| Status | Normative for PR-1…PR-6; version 0.1 |
 | Date | 2026-12-22 |
 | Related | `docs/03-DATA-CONTRACTS.md`, `docs/05-ADR/003`, `docs/05-ADR/004`, `docs/06-FIXTURES-AND-TESTING.md` |
 
@@ -448,6 +448,19 @@ Tests use Vitest with deterministic synthetic inputs. Every test name should ref
 - Clipboard action does nothing without a user gesture; no auto-write UI path exists in v0.1.
 - `fc-client` is not present in the production runtime dependency graph for v0.1.
 
+### 10.7 PR-6 — binary Blackbox decoder (`bb-parser`)
+
+- Binary `.bbl` / `.bfl` fixtures for BF 4.5 and 2026.12 decode end to end: header first, `summary` last, no issues on clean logs, exact per-column equality against the generator value plan.
+- Family gate: each fixture reports its own family; an unsupported revision produces one terminal `VERSION_UNSUPPORTED` error with no header, batch, or summary.
+- Multi-session `.bbl`: two header events, inter-session bytes reported and skipped, batches keep one global `startIndex`.
+- Chunk invariance: identical events for 1-byte, 3-byte, 997-byte, and multi-KiB chunks.
+- Auto-detect: `Field I name:` routes to the binary decoder, `Field names:` to the text decoder, and each delegate result equals a direct call.
+- Damage and truncation: a corrupted frame is reported (`MALFORMED_FRAME`) with a documented resync attempt, a cut tail keeps complete frames and reports `DROPPED_FRAME`, and an unknown event code triggers resync rather than silent continuation.
+- 32-bit microsecond time wrap is carried forward as absolute time.
+- Encoder/decoder agreement for every supported encoding: `SIGNED_VB`, `UNSIGNED_VB`, `NEG_14BIT` (including zero, not `-0`), `TAG8_8SVB` (bitmap and single-field form), `TAG2_3S32` (all four documented modes and 32-bit edges), `TAG8_4S16` (mixed sizes, odd-nibble pad, documented example bytes).
+- Rejected encodings/predictors produce a typed `FIELD_MAPPING_UNAVAILABLE` diagnostic; no field is guessed.
+- Opt-in `pnpm test:real` with `PILOTTUNE_REAL_LOGS` parses local real logs in place (header + summary + non-zero frames). It is skipped when the variable is unset; no real log is committed. `V-3` remains open until documented per family.
+
 ## 11. Large-log performance test method
 
 - Generate a synthetic stream with a deterministic generator, total size 100 MB, valid headers, and repeated frames. Generate into the OS temp directory; never commit it.
@@ -465,7 +478,7 @@ Tests use Vitest with deterministic synthetic inputs. Every test name should ref
 | --- | --- |
 | V-1 | PR-4 / v0.2+: exact Autotune 2026.12 CLI names verified against source/docs and a CLI dump; no names hard-coded before this |
 | V-2 | PR-4 / v0.2+: chirp `debug_mode`, segment fields, and completion flag verified on a synthetic + real 2026.12 log |
-| V-3 | PR-1: header-field delta fixtures for 4.5 and 2026.x; raw field names retained; unknown layouts rejected rather than guessed |
+| V-3 | PR-1 / PR-6: header-field delta fixtures for 4.5 and 2026.x; raw field names retained; unknown layouts rejected rather than guessed. PR-6 adds binary fixtures and an opt-in real-log run (`pnpm test:real`) |
 | V-4 | PR-1 / PR-2: upstream `blackbox-log` 2025.12+/2026.12 support confirmed (PR #168) and tested behind `IBlackboxParser` |
 | V-5 | PR-5 / v0.2: browser/device matrix for Gamepad/WebHID measured rates; WebSerial on installed Android Chrome PWA is v0.2 |
 | V-6 | Before publishing the repo/package: direct search on github.com and npmjs.com by the owner |

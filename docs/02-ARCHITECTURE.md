@@ -82,7 +82,7 @@ The diagram is a conceptual flow. Every arrow into `Tuner rules` passes a comple
 
 | Module | Owns | Must not own | PR |
 | --- | --- | --- | --- |
-| `packages/bb-parser` | `IBlackboxParser`, streaming chunk parser, firmware version gate, `diff all` parser, header/identity extraction, Worker protocol | DSP, tuning policy, Vue UI, network calls | PR-1 |
+| `packages/bb-parser` | `IBlackboxParser`, streaming chunk parser, text and binary Blackbox decoders with auto-detect, firmware version gate, `diff all` parser, header/identity extraction, Worker protocol | DSP, tuning policy, Vue UI, network calls | PR-1, PR-6 |
 | `packages/dsp-engine` | Welch FFT, step-response estimation, maneuver segmentation hints, DSP quality flags | File I/O, CLI parsing, firmware key mapping, tuning deltas | PR-2 |
 | `packages/stick-capture` | Gamepad/WebHID capture adapters, `RawStickStream`, RX plateau/update detection for `BlackboxRcCommandStream`, `CPR` / `CMV` / `MDI` / tremor / throttle curve / `Roll+Yaw` metrics | FC write, WebSerial, parser internals, tuner rules | PR-3 |
 | `packages/tuner-rules` | BF 4.5 / 2025.12 / 2026.12+ adapters, `diff all` audit, same-session gate, Mechanical Health policy, profile-weighted rules, conflict resolver, hard clamps, CLI and rollback generation | Raw parsing, signal processing, DOM APIs, automatic FC write | PR-4 |

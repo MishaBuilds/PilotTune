@@ -22,7 +22,7 @@ import type {
   ParserWorkerRequest,
   ParserWorkerResponse,
 } from './types.js';
-import { TextBlackboxParser } from './text-parser.js';
+import { AutoDetectBlackboxParser } from './auto-parser.js';
 
 export const MAX_UNACKED_CHUNKS = 2;
 
@@ -100,11 +100,12 @@ function batchTransferList(batch: BlackboxFrameBatch): ArrayBuffer[] {
 
 /**
  * Worker-side handler. `postResponse` is the worker's postMessage channel;
- * batch column buffers are moved with transfer lists, never copied.
+ * batch column buffers are moved with transfer lists, never copied. The
+ * default parser auto-detects the real binary and SYNTH-1 text layouts.
  */
 export function createParserWorkerHandler(
   postResponse: PostResponseFn,
-  parser: IBlackboxParser = new TextBlackboxParser(),
+  parser: IBlackboxParser = new AutoDetectBlackboxParser(),
 ): ParserWorkerHandler {
   let queue: AsyncChunkQueue | null = null;
   let active = false;

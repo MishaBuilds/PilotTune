@@ -270,6 +270,9 @@ These items are not settled facts. They must be resolved with cited evidence and
 | PR-3 | `stick-capture`: capture + continuous-time `CPR` / `CMV` / `MDI`, `BlackboxRcCommand` RX-rate detection | Continuous-time invariance and RX plateau tests pass |
 | PR-4 | `tuner-rules`: BF 4.5 / 2025.12 / 2026.12+ adapters, same-session gate, conflict resolver, step clamps | Gate, zero-safety, adapter, clamp, and CLI/rollback tests pass |
 | PR-5 | `apps/web`: import → manual labels → report → copy CLI + JSON export/import | End-to-end acceptance criteria pass in browser |
+| PR-6 | `bb-parser`: real binary `.bbl`/`.bfl` decoder, auto-detect, binary synthetic fixtures, opt-in real-log test | Binary fixtures round-trip exactly; damage, truncation, wrap, and encodings tested; `V-3` opt-in run documented |
+
+PR-7 and PR-8 are not defined in this repository's roadmap yet. Nothing from them is implemented in v0.1.
 
 ## 13. Risks
 
