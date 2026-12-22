@@ -466,7 +466,12 @@ export interface SetpointStream {
 export interface GyroStream {
   readonly kind: 'gyro';
   readonly timeS: Float64Array;
-  readonly gyroDps: Float32Array; // filtered, body frame, deg/s
+  /**
+   * Filtered gyro, body frame, deg/s. Layout: interleaved roll, pitch, yaw
+   * samples, so length === 3 * timeS.length and sample i is at indices
+   * 3*i, 3*i+1, 3*i+2. The same layout applies to unfilteredGyroDps.
+   */
+  readonly gyroDps: Float32Array;
   readonly unfilteredGyroDps: Float32Array | null; // if available in the log
   readonly frame: 'body';
   /** Positive full-scale gyro rate; null when the gated header/adapter cannot supply it (V-8). */
