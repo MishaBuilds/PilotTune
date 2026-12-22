@@ -1,0 +1,26 @@
+# diff all
+# version
+# Betaflight / PT-SIM-WHOOP (PT-WHO) 2026.12.0 Dec  1 2026 / 09:00:00 (ptw00p7) API 14.10
+# board_name PT-SIM-WHOOP
+# build
+# build_date 2026-12-01T09:00:00Z
+# git_hash ptw00p7
+set craft_name = PT-SYN-W
+set motor_poles = 12
+set d_roll = 20
+set d_pitch = 20
+set d_yaw = 18
+set d_max_roll = 32
+set d_max_pitch = 32
+set d_max_yaw = 28
+set feedforward = 0
+set feedforward_jitter_factor = 8
+set feedforward_transition = 0
+set feedforward_smooth_factor = 35
+set feedforward_boost = 10
+set feedforward_averaging = 3_POINT
+set feedforward_max_rate_limit = 120
+set feedforward_yaw_hold_gain = 15
+set feedforward_yaw_hold_time = 20
+set dyn_idle_min_rpm = 45
+set rates_type = ACTUAL

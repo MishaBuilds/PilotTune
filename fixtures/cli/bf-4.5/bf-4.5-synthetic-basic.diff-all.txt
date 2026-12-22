@@ -1,0 +1,23 @@
+# diff all
+# version
+# Betaflight / PT-SIM-F405 (PT-SIM) 4.5.0 Nov  1 2026 / 10:00:00 (pt4n5y0) API 12.22
+# board_name PT-SIM-F405
+# build
+# build_date 2026-11-01T10:00:00Z
+# git_hash pt4n5y0
+set craft_name = PT-SYN-A
+set motor_poles = 14
+set d_min_roll = 20
+set d_min_pitch = 20
+set d_min_yaw = 18
+set d_roll = 32
+set d_pitch = 32
+set d_yaw = 28
+set feedforward_jitter_factor = 8
+set feedforward_transition = 25
+set feedforward_boost = 0
+set feedforward_smooth_factor = 40
+set feedforward_averaging = 2_POINT
+set feedforward_max_rate_limit = 120
+set dyn_idle_min_rpm = 0
+set rates_type = ACTUAL

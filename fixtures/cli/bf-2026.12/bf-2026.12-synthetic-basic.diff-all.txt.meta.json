@@ -1,0 +1,27 @@
+{
+  "file": "bf-2026.12-synthetic-basic.diff-all.txt",
+  "provenance": "synthetic",
+  "generator": "fixtures/generators/gen-bf202612-basic.mjs",
+  "seed": 20261201,
+  "license": "Apache-2.0",
+  "identity": {
+    "craft_name": "PT-SYN-W",
+    "build_date": "2026-12-01T09:00:00Z",
+    "git_hash": "ptw00p7"
+  },
+  "family": "2026.12+",
+  "zeroValueKeys": [
+    "feedforward",
+    "feedforward_transition"
+  ],
+  "limitations": [
+    "Text-based Blackbox-like synthetic format (ADR-006); not a real Betaflight binary or text log.",
+    "Synthetic values; do not use as DSP metric goldens.",
+    "The 2026.12 header and CLI layout is provisional (V-3/V-1): modeled on public interface facts, not verified against a real 2026.12 build."
+  ],
+  "verify": [
+    "V-3: the field layout is provisional until real 4.5 vs 2026.x header delta fixtures are collected."
+  ],
+  "byteLength": 693,
+  "sha256": "6d18f86a99f400d2849e9b3cf4c8ae353582dff705c785f48304c677f1a64b0b"
+}

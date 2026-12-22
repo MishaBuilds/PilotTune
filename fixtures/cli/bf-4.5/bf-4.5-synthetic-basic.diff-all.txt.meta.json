@@ -1,0 +1,26 @@
+{
+  "file": "bf-4.5-synthetic-basic.diff-all.txt",
+  "provenance": "synthetic",
+  "generator": "fixtures/generators/gen-bf45-basic.mjs",
+  "seed": 20261101,
+  "license": "Apache-2.0",
+  "identity": {
+    "craft_name": "PT-SYN-A",
+    "build_date": "2026-11-01T10:00:00Z",
+    "git_hash": "pt4n5y0"
+  },
+  "family": "4.5",
+  "zeroValueKeys": [
+    "feedforward_boost",
+    "dyn_idle_min_rpm"
+  ],
+  "limitations": [
+    "Text-based Blackbox-like synthetic format (ADR-006); not a real Betaflight binary or text log.",
+    "Synthetic values; do not use as DSP metric goldens."
+  ],
+  "verify": [
+    "V-3: the field layout is provisional until real 4.5 vs 2026.x header delta fixtures are collected."
+  ],
+  "byteLength": 596,
+  "sha256": "69bad8c004599da60960e984ffd39e822381b33cfd01a8a7657501d2b81c04ac"
+}
