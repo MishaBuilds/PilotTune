@@ -85,6 +85,17 @@ export function synthesizeLogText({
   lines.push(`H git_hash:${gitHash}`);
   if (boardInfo !== null) lines.push(`H board_info:${boardInfo}`);
   lines.push(`H Field names:${FIELD_NAMES.join(',')}`);
+  // PilotTune-SYNTH-1 family scale headers (ADR-006 amendment). Values match
+  // the raw ranges produced below: rcCommand axes stay within +/-500, throttle
+  // within [1000, 2000] (throttlePlan spans 1100..1954), gyro within +/-2000,
+  // motors clamped to [1000, 2000].
+  lines.push('H Log format:PilotTune-SYNTH-1');
+  lines.push('H rc_full_scale:500');
+  lines.push('H throttle_min:1000');
+  lines.push('H throttle_max:2000');
+  lines.push('H gyro_full_scale_dps:2000');
+  lines.push('H motor_min:1000');
+  lines.push('H motor_max:2000');
 
   let rcRoll = 0;
   let rcPitch = 0;

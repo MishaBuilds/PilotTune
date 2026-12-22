@@ -17,8 +17,9 @@
     "Synthetic values; do not use as DSP metric goldens."
   ],
   "verify": [
-    "V-3: the field layout is provisional until real 4.5 vs 2026.x header delta fixtures are collected."
+    "V-3: the field layout is provisional until real 4.5 vs 2026.x header delta fixtures are collected.",
+    "V-8: the scale headers declare the PilotTune-SYNTH-1 family raw-to-normalized scales; verified by construction for this synthetic family only. Real Betaflight logs remain unverified."
   ],
-  "byteLength": 194541,
-  "sha256": "2409aead88630b123eb5fafd35bb8f661046961c3fe66e2c9078812e20bfd3bd"
+  "byteLength": 194693,
+  "sha256": "8c9c9cc676d13d424cc08827d44c313ebfe01de672cfbb9b86b78f0cbc064e0a"
 }

@@ -1,0 +1,70 @@
+/**
+ * Message protocol between the app and the DSP Web Worker. Pure types only;
+ * both sides import this module so the shapes cannot drift.
+ */
+import type {
+  DspReport,
+  FlightSegment,
+  GyroStreamInput,
+  MechanicalHealthReport,
+  MetricQuality,
+  MotorPolesAudit,
+  MotorStreamInput,
+  ParseEvidence,
+  SetpointStreamInput,
+  ThrottleColumn,
+} from '@pilottune/dsp-engine';
+import type {
+  BlackboxRcCommandStream,
+  CameraAngleSource,
+  PilotMetrics,
+} from '@pilottune/stick-capture';
+
+/** Analysis groups always computed for Full Loop (docs/03 section 8). */
+export const DSP_GROUPS: readonly ('all' | 'hover' | 'punch-outs' | 'split-s')[] = [
+  'all',
+  'hover',
+  'punch-outs',
+  'split-s',
+];
+
+export interface CameraAnglePayload {
+  readonly deg: number;
+  readonly source: CameraAngleSource;
+}
+
+export interface DspRunRequest {
+  readonly type: 'run';
+  readonly gyro: GyroStreamInput | null;
+  readonly setpoint: SetpointStreamInput | null;
+  readonly throttle: ThrottleColumn | null;
+  readonly motors: MotorStreamInput | null;
+  /** Full Loop rcCommand stream; enables pilot metrics in the worker. */
+  readonly rc: BlackboxRcCommandStream | null;
+  readonly segments: readonly FlightSegment[];
+  readonly motorPoles: MotorPolesAudit;
+  readonly parse: ParseEvidence;
+  readonly cameraAngle: CameraAnglePayload | null;
+}
+
+/** Re-run analysis after segment, camera-angle, or profile edits; streams stay in the worker. */
+export interface DspRecomputeRequest {
+  readonly type: 'recompute';
+  readonly segments: readonly FlightSegment[];
+  readonly cameraAngle: CameraAnglePayload | null;
+  /** Refreshed on profile change: MOTOR_POLES expectations depend on it. */
+  readonly motorPoles: MotorPolesAudit;
+}
+
+export type DspWorkerRequest = DspRunRequest | DspRecomputeRequest;
+
+export interface DspWorkerResponse {
+  readonly type: 'result';
+  readonly reports: readonly DspReport[];
+  readonly health: MechanicalHealthReport | null;
+  readonly metrics: PilotMetrics | null;
+  readonly hints: readonly FlightSegment[];
+  readonly hintsQuality: MetricQuality;
+  /** Set when no streams were ever supplied (stick-first or pre-parse). */
+  readonly emptyReason: 'NO_STREAMS' | null;
+}

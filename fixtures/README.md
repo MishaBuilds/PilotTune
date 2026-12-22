@@ -25,6 +25,8 @@ fixtures/
 
 Committed PR-1 fixtures (all synthetic, seeded, Apache-2.0, under 250 KB; format per ADR-006):
 
+Both `.bbl` fixtures carry the `PilotTune-SYNTH-1` scale headers (`rc_full_scale`, `throttle_min`/`throttle_max`, `gyro_full_scale_dps`, `motor_min`/`motor_max`) added in PR-5: they declare the synthetic family's own raw-to-normalized scales, verified by construction for `PilotTune-SYNTH-1` only; real Betaflight logs remain `[VERIFY] V-8` open and the app treats their scales as unavailable (see the ADR-006 amendment).
+
 | File | Purpose |
 | --- | --- |
 | `blackbox/bf-4.5-synthetic-basic.bbl` (+ `.meta.json`) | BF 4.5 log: version gate, header/identity anchors, RX plateau structure, punch-out segment, one `G` frame |

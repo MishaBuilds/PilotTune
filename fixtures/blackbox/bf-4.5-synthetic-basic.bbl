@@ -5,6 +5,13 @@ H build_date:2026-11-01T10:00:00Z
 H git_hash:pt4n5y0
 H board_info:PT-SIM-F405
 H Field names:time,rcCommand[0],rcCommand[1],rcCommand[2],rcCommand[3],setpoint[0],setpoint[1],setpoint[2],gyroADC[0],gyroADC[1],gyroADC[2],motor[0],motor[1],motor[2],motor[3]
+H Log format:PilotTune-SYNTH-1
+H rc_full_scale:500
+H throttle_min:1000
+H throttle_max:2000
+H gyro_full_scale_dps:2000
+H motor_min:1000
+H motor_max:2000
 I 0,10,24,10,1349,18,42,18,16,28,24,1367,1339,1356,1345
 I 500,10,24,10,1349,29,69,29,38,66,12,1361,1341,1358,1341
 I 1000,10,24,10,1349,36,87,36,20,89,45,1356,1345,1348,1341

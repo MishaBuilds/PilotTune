@@ -1,80 +1,127 @@
 <script setup lang="ts">
-import { storeToRefs } from 'pinia';
-import { useAppStore } from './stores/app';
+import { computed, ref } from 'vue';
+import type { TuneMode } from '@pilottune/tuner-rules';
+import BackupPanel from './components/BackupPanel.vue';
+import FftPanel from './components/FftPanel.vue';
+import HealthPanel from './components/HealthPanel.vue';
+import LogPanel from './components/LogPanel.vue';
+import PilotMetricsPanel from './components/PilotMetricsPanel.vue';
+import PlanPanel from './components/PlanPanel.vue';
+import SameSessionCard from './components/SameSessionCard.vue';
+import StepResponsePanel from './components/StepResponsePanel.vue';
+import StickFirstPanel from './components/StickFirstPanel.vue';
+import TimelinePanel from './components/TimelinePanel.vue';
+import { downloadTextFile } from './lib/clipboard';
+import { useSessionStore } from './stores/session';
 
-const { name, release } = storeToRefs(useAppStore());
+const store = useSessionStore();
 
-const modes = [
-  {
-    index: '01',
-    title: 'Full Loop',
-    summary:
-      'For 5-inch builds and TinyWhoops with Blackbox. Manual maneuver labels, FFT and step response, then a version-gated CLI plan.',
-    requirements: ['diff all backup', '.bbl / .bfl log'],
-  },
-  {
-    index: '02',
-    title: 'Stick-First',
-    summary:
-      'For 1S TinyWhoops without dataflash. Audit the backup, capture stick inputs, add a symptom check, and get only safe deltas.',
-    requirements: ['diff all backup', 'Gamepad / WebHID sticks'],
-  },
-];
+const cameraOpen = ref(false);
+const privacyNotice = ref<string | null>(null);
+const importMessage = computed(() => store.importError);
+
+function setMode(event: Event): void {
+  store.setMode((event.target as HTMLSelectElement).value as TuneMode);
+}
+
+function onExport(): void {
+  const bundle = store.exportSession();
+  if (bundle === null) return;
+  downloadTextFile(bundle.fileName, bundle.jsonText);
+  privacyNotice.value = bundle.privacyWarning;
+}
+
+function onImportFile(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (file !== undefined) void store.importProjectFile(file);
+  input.value = '';
+}
 </script>
 
 <template>
   <div class="shell">
     <header class="topbar">
-      <a class="wordmark" href="#top" aria-label="PilotTune home">{{ name }}</a>
-      <span class="release">{{ release }}</span>
+      <a class="wordmark" href="#top" aria-label="PilotTune home">PilotTune</a>
+      <nav class="topbar-controls" aria-label="Mode and session">
+        <label class="field field-narrow">
+          <span class="sr-only">Mode</span>
+          <select :value="store.mode" @change="setMode">
+            <option value="full-loop">Full Loop</option>
+            <option value="stick-first">Stick-First / Whoop</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn-quiet" @click="onExport">Export session</button>
+        <label class="btn btn-quiet">
+          Import project
+          <input type="file" accept=".json,application/json" hidden @change="onImportFile" />
+        </label>
+      </nav>
     </header>
 
     <main id="top">
-      <section class="hero" aria-labelledby="hero-title">
+      <section class="hero hero-compact" aria-labelledby="hero-title">
         <p class="eyebrow">Local-first FPV tuning workbench</p>
-        <h1 id="hero-title">Tune what you actually fly.</h1>
+        <h1 id="hero-title" class="hero-compact-title">Tune what you actually fly.</h1>
         <p class="lede">
-          PilotTune turns Betaflight backups and Blackbox logs into explainable tuning steps.
-          Files stay on this device. No account, no upload, no server.
+          Files stay on this device. No account, no upload, no server. Every proposed change
+          carries its evidence, and a rollback block restores the exact old values.
         </p>
-        <ul class="facts" aria-label="Product facts">
-          <li>Zero mandatory backend</li>
-          <li>Zero mandatory LLM</li>
-          <li>Works offline</li>
-        </ul>
       </section>
 
-      <section class="modes" aria-labelledby="modes-title">
-        <div class="section-head">
-          <h2 id="modes-title">Two flight paths</h2>
-          <p>Scope of v0.1</p>
-        </div>
+      <p v-if="privacyNotice !== null" class="alert alert-caution" role="status">
+        {{ privacyNotice }}
+      </p>
+      <p v-if="importMessage !== null" class="alert alert-error" role="alert">
+        Import rejected: {{ importMessage }} Current state is unchanged.
+      </p>
+      <p v-else-if="store.importedProject !== null" class="alert alert-caution" role="status">
+        Imported project with {{ store.importedProject.sessions.length }} session(s)
+        (schemaVersion {{ store.importedProject.schemaVersion }}). The working state above is
+        unchanged; the imported file is validated read-only evidence.
+      </p>
 
-        <div class="mode-grid">
-          <article v-for="mode in modes" :key="mode.index" class="mode-card">
-            <div class="mode-head">
-              <span class="mode-index">{{ mode.index }}</span>
-              <h3>{{ mode.title }}</h3>
-            </div>
-            <p class="mode-summary">{{ mode.summary }}</p>
-            <ul class="requirements" :aria-label="`${mode.title} inputs`">
-              <li v-for="item in mode.requirements" :key="item">{{ item }}</li>
-            </ul>
-          </article>
-        </div>
-      </section>
+      <BackupPanel />
 
-      <section class="status-panel" aria-labelledby="status-title">
-        <div>
-          <p class="eyebrow">Current state</p>
-          <h2 id="status-title">PR-0 scaffold is in place.</h2>
-          <p>
-            Workspace packages, contracts, test harness, and CI are ready. Log import and tuning
-            arrive in PR-1 through PR-5.
-          </p>
-        </div>
-        <span class="status-dot" aria-hidden="true"></span>
-      </section>
+      <template v-if="store.mode === 'full-loop'">
+        <LogPanel />
+        <SameSessionCard />
+        <TimelinePanel />
+
+        <template v-if="store.parseState === 'done'">
+          <FftPanel />
+          <StepResponsePanel />
+          <PilotMetricsPanel source="full-loop" />
+          <HealthPanel source="full-loop" />
+          <label v-if="!cameraOpen" class="row">
+            <button type="button" class="btn btn-quiet" @click="cameraOpen = true">
+              Camera angle override
+            </button>
+          </label>
+          <label v-else class="field field-narrow">
+            <span>
+              Camera angle (deg, 0 valid; backup value:
+              {{ store.cameraAngleFromBackup ?? 'absent' }})
+            </span>
+            <input
+              v-model="store.cameraAngleInput"
+              type="number"
+              min="0"
+              max="90"
+              step="1"
+              placeholder="use backup value"
+            />
+          </label>
+        </template>
+      </template>
+
+      <template v-else>
+        <StickFirstPanel />
+        <PilotMetricsPanel source="stick-first" />
+        <HealthPanel source="stick-first" />
+      </template>
+
+      <PlanPanel />
     </main>
 
     <footer class="footer">

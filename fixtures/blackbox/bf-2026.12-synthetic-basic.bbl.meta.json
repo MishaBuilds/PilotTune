@@ -18,8 +18,9 @@
     "The 2026.12 header and CLI layout is provisional (V-3/V-1): modeled on public interface facts, not verified against a real 2026.12 build."
   ],
   "verify": [
-    "V-3: the field layout is provisional until real 4.5 vs 2026.x header delta fixtures are collected."
+    "V-3: the field layout is provisional until real 4.5 vs 2026.x header delta fixtures are collected.",
+    "V-8: the scale headers declare the PilotTune-SYNTH-1 family raw-to-normalized scales; verified by construction for this synthetic family only. Real Betaflight logs remain unverified."
   ],
-  "byteLength": 194687,
-  "sha256": "c4d6010530d46974223a5b226944e226488ed3d3c3d7430613923c3acf09368e"
+  "byteLength": 194839,
+  "sha256": "b4fe184522b7a74b40a756e6338eda8d0a3fddcead51ab9fa04d237d3f8a2bfe"
 }

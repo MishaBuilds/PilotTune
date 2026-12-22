@@ -54,3 +54,27 @@ The v0.1 synthetic fixture format is a line-oriented UTF-8 text file:
 
 - V-3 closes with real 4.5 / 2026.x header fixtures -> add real-layout fixtures and, if needed, a layout adapter; keep the synthetic format for performance tests.
 - V-4 confirms the Rust WASM adapter -> the synthetic format remains the test-pack input; only the production decode path changes behind `IBlackboxParser`.
+
+## Amendment (PR-5, 2026-12-22): PilotTune-SYNTH-1 scale headers
+
+Both synthetic `.bbl` fixtures gained header keys declaring the synthetic family's own raw-to-normalized scales:
+
+```text
+H Log format:PilotTune-SYNTH-1
+H rc_full_scale:500
+H throttle_min:1000
+H throttle_max:2000
+H gyro_full_scale_dps:2000
+H motor_min:1000
+H motor_max:2000
+```
+
+Values match the generators' actual raw ranges: `rcCommand` axes stay within ±500, throttle within `[1000, 2000]`, gyro within ±2000, and motor outputs are clamped to `[1000, 2000]`.
+
+These headers exist so the app can build `RcCommandScale {source: 'verified-adapter', verified: true}`, `GyroStream.fullScaleDps`, and a normalized `MotorStream` **by construction for the PilotTune-SYNTH-1 family only**: the same generator that writes the values defines the ranges, so the mapping is self-consistent and reproducible. They are not Betaflight facts.
+
+Consequences:
+
+- `RcCommandScale`, gyro full scale, and motor normalization are **verified for the PilotTune-SYNTH-1 synthetic family only**; stick-normalized metrics, throttle curve, gyro clipping, and motor checks may run on these fixtures.
+- Real Betaflight logs remain `[VERIFY] V-8` open: an app seeing a foreign or absent `Log format` must treat the scales as unavailable (`INPUT_SCALE_UNAVAILABLE` / `insufficient-data`), never guessed.
+- The amendment changes no parser behavior: unknown `H` keys were already retained verbatim in `rawHeaders`.

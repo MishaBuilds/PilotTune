@@ -58,6 +58,7 @@ const limitations = [
 
 const verifyNotes = [
   'V-3: the field layout is provisional until real 4.5 vs 2026.x header delta fixtures are collected.',
+  'V-8: the scale headers declare the PilotTune-SYNTH-1 family raw-to-normalized scales; verified by construction for this synthetic family only. Real Betaflight logs remain unverified.',
 ];
 
 writeFixture(
