@@ -1,0 +1,20 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+
+npm-debug.log*
+pnpm-debug.log*
+playwright-report/
+test-results/
+
+.DS_Store
+Thumbs.db
+
+# Real pilot logs kept for local testing; never committed
+fixtures/local/
