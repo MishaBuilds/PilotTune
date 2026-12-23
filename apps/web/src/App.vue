@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import type { TuneMode } from '@pilottune/tuner-rules';
 import BackupPanel from './components/BackupPanel.vue';
+import ConductorPanel from './components/ConductorPanel.vue';
 import CurvesPanel from './components/CurvesPanel.vue';
 import DemoLauncher from './components/DemoLauncher.vue';
 import DnaTransferPanel from './components/DnaTransferPanel.vue';
@@ -77,6 +78,8 @@ function onImportFile(event: Event): void {
       </section>
 
       <DemoLauncher />
+
+      <ConductorPanel />
 
       <p v-if="privacyNotice !== null" class="alert alert-caution" role="status">
         {{ privacyNotice }}

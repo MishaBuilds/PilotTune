@@ -1,0 +1,384 @@
+<script setup lang="ts">
+/**
+ * PR-18 Field Conductor: an offline voice/beep coach for the 8-maneuver
+ * test pack. Pure scheduling lives in `lib/conductor.ts`; audio and Wake Lock
+ * live behind injectable, feature-detected interfaces in `lib/conductor-audio.ts`.
+ */
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import {
+  CONDUCTOR_PRESETS,
+  Conductor,
+  conductorPresetById,
+  formatChecklistText,
+  formatConductorClock,
+  type ConductorPresetId,
+  type ConductorStatus,
+} from '../lib/conductor';
+import { ConductorSound, type SoundMode } from '../lib/conductor-audio';
+import { copyText } from '../lib/clipboard';
+
+const presets = CONDUCTOR_PRESETS;
+const presetId = ref<ConductorPresetId>('race5');
+const preset = computed(() => conductorPresetById(presetId.value));
+let conductor = new Conductor(preset.value);
+
+const state = reactive({
+  status: 'idle' as ConductorStatus,
+  stepIndex: 0,
+  remainingSec: conductor.remainingStepSec,
+  elapsedSec: 0,
+  totalSec: conductor.totalDurationSec,
+  progressPct: 0,
+  durations: conductor.durationsSec,
+});
+
+const soundMode = ref<SoundMode>('voice-beeps');
+const volumePct = ref(60);
+const soundNotice = ref<string | null>(null);
+const wakeNotice = ref<string | null>(null);
+const keepScreenOn = ref(false);
+const wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
+const copyNote = ref<string | null>(null);
+const checklistText = ref<string | null>(null);
+let sound: ConductorSound | null = null;
+
+const currentStep = computed(() => preset.value.steps[state.stepIndex] ?? null);
+const nextStep = computed(() => preset.value.steps[state.stepIndex + 1] ?? null);
+const stepCounter = computed(
+  () => `${Math.min(state.stepIndex + 1, preset.value.steps.length)} / ${preset.value.steps.length}`,
+);
+const timerText = computed(() => formatConductorClock(state.remainingSec));
+const progressRounded = computed(() => Math.round(state.progressPct));
+const primaryLabel = computed(() => {
+  switch (state.status) {
+    case 'running':
+      return 'Pause';
+    case 'paused':
+      return 'Resume';
+    case 'finished':
+      return 'Restart';
+    default:
+      return 'Start';
+  }
+});
+const statusLabel = computed(() => {
+  switch (state.status) {
+    case 'running':
+      return 'Flying';
+    case 'paused':
+      return 'Paused';
+    case 'finished':
+      return 'Complete';
+    default:
+      return 'Ready';
+  }
+});
+const statusChipClass = computed(() => {
+  switch (state.status) {
+    case 'running':
+      return 'chip-ok';
+    case 'paused':
+      return 'chip-caution';
+    case 'finished':
+      return 'chip-ok';
+    default:
+      return 'chip-disabled';
+  }
+});
+
+function ensureSound(): ConductorSound {
+  if (sound === null) {
+    sound = new ConductorSound({ mode: soundMode.value, volume: volumePct.value / 100 });
+  } else {
+    sound.setMode(soundMode.value);
+    sound.setVolume(volumePct.value / 100);
+  }
+  soundNotice.value = sound.fallbackNotice;
+  return sound;
+}
+
+function syncState(): void {
+  state.status = conductor.status;
+  state.stepIndex = conductor.stepIndex;
+  state.remainingSec = conductor.remainingStepSec;
+  state.elapsedSec = conductor.totalElapsedSec;
+  state.totalSec = conductor.totalDurationSec;
+  state.progressPct = conductor.progressPct;
+  state.durations = conductor.durationsSec;
+}
+
+function drainEvents(): void {
+  const cues = conductor.drainEvents();
+  for (const cue of cues) sound?.playCue(cue);
+  if (cues.some((cue) => cue.type === 'finished' || cue.type === 'stopped')) {
+    void sound?.releaseWakeLock();
+    keepScreenOn.value = false;
+  }
+}
+
+function run(action: () => void): void {
+  action();
+  drainEvents();
+  syncState();
+}
+
+async function onPrimary(): Promise<void> {
+  if (conductor.status === 'running') {
+    onPause();
+    return;
+  }
+  if (conductor.status === 'paused') {
+    run(() => conductor.resume());
+    return;
+  }
+  if (conductor.status === 'finished') {
+    onRestart();
+    return;
+  }
+  const engine = ensureSound();
+  await engine.enable();
+  if (keepScreenOn.value) {
+    const held = await engine.requestWakeLock();
+    if (!held) {
+      keepScreenOn.value = false;
+      wakeNotice.value = 'Screen wake lock was refused; the screen may dim.';
+    }
+  }
+  run(() => conductor.start());
+}
+
+function onPause(): void {
+  sound?.cancelSpeech();
+  run(() => conductor.pause());
+}
+
+function onSkip(): void {
+  sound?.cancelSpeech();
+  run(() => conductor.skip());
+}
+
+function onPrev(): void {
+  sound?.cancelSpeech();
+  run(() => conductor.prev());
+}
+
+function onStop(): void {
+  sound?.cancelSpeech();
+  run(() => conductor.stop());
+}
+
+function onRestart(): void {
+  sound?.cancelSpeech();
+  run(() => conductor.restart());
+  if (keepScreenOn.value) void ensureSound().requestWakeLock();
+}
+
+function onPresetChange(event: Event): void {
+  const id = (event.target as HTMLSelectElement).value as ConductorPresetId;
+  if (id === presetId.value) return;
+  sound?.cancelSpeech();
+  void sound?.releaseWakeLock();
+  keepScreenOn.value = false;
+  wakeNotice.value = null;
+  conductor.stop();
+  conductor.drainEvents();
+  presetId.value = id;
+  conductor = new Conductor(conductorPresetById(id));
+  syncState();
+}
+
+function onSoundModeChange(event: Event): void {
+  soundMode.value = (event.target as HTMLSelectElement).value as SoundMode;
+  const engine = ensureSound();
+  if (soundMode.value === 'silent') engine.cancelSpeech();
+  soundNotice.value = engine.fallbackNotice;
+}
+
+function onVolume(event: Event): void {
+  volumePct.value = Number((event.target as HTMLInputElement).value);
+  sound?.setVolume(volumePct.value / 100);
+}
+
+async function onWakeLockToggle(event: Event): Promise<void> {
+  const checked = (event.target as HTMLInputElement).checked;
+  if (!checked) {
+    keepScreenOn.value = false;
+    wakeNotice.value = null;
+    await sound?.releaseWakeLock();
+    return;
+  }
+  const held = await ensureSound().requestWakeLock();
+  keepScreenOn.value = held;
+  wakeNotice.value = held ? null : 'Screen wake lock was refused; the screen may dim.';
+}
+
+function onDuration(index: number, event: Event): void {
+  const input = event.target as HTMLInputElement;
+  conductor.setStepDuration(index, Number(input.value));
+  syncState();
+  input.value = String(state.durations[index] ?? '');
+}
+
+async function copyChecklist(): Promise<void> {
+  const text = formatChecklistText(preset.value, state.durations);
+  const outcome = await copyText(text);
+  if (outcome === 'copied') {
+    copyNote.value = 'Pocket checklist copied.';
+    checklistText.value = null;
+  } else {
+    copyNote.value = 'Clipboard unavailable; select the checklist below.';
+    checklistText.value = text;
+  }
+}
+
+let timerId: number | null = null;
+function onTick(): void {
+  conductor.tick();
+  drainEvents();
+  syncState();
+}
+
+onMounted(() => {
+  timerId = window.setInterval(onTick, 100);
+  syncState();
+});
+
+onBeforeUnmount(() => {
+  if (timerId !== null) window.clearInterval(timerId);
+  void sound?.dispose();
+});
+</script>
+
+<template>
+  <section class="panel conductor-panel" aria-labelledby="conductor-title">
+    <div class="panel-head">
+      <h2 id="conductor-title">Field Conductor</h2>
+      <span class="chip" :class="statusChipClass">{{ statusLabel }}</span>
+    </div>
+    <p class="empty">
+      Offline voice/beep coach for the test pack. No network, no account, no files.
+    </p>
+
+    <div class="conductor-controls">
+      <label class="field field-narrow">
+        <span>Preset</span>
+        <select :value="presetId" aria-label="Test-pack preset" @change="onPresetChange">
+          <option v-for="item in presets" :key="item.id" :value="item.id">{{ item.label }}</option>
+        </select>
+      </label>
+      <label class="field field-narrow">
+        <span>Sound</span>
+        <select :value="soundMode" aria-label="Sound mode" @change="onSoundModeChange">
+          <option value="voice-beeps">Voice + Beeps</option>
+          <option value="beeps">Beeps only</option>
+          <option value="silent">Silent visual</option>
+        </select>
+      </label>
+      <label class="field field-narrow">
+        <span>Volume {{ volumePct }}%</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          :value="volumePct"
+          aria-label="Conductor volume"
+          @input="onVolume"
+        />
+      </label>
+      <label class="conductor-wake">
+        <input
+          type="checkbox"
+          :checked="keepScreenOn"
+          :disabled="!wakeLockSupported"
+          @change="onWakeLockToggle"
+        />
+        <span>Keep screen on</span>
+      </label>
+    </div>
+    <p v-if="!wakeLockSupported" class="empty">
+      Screen wake lock is not available in this browser. The conductor still runs.
+    </p>
+    <p v-if="soundNotice !== null" class="alert alert-caution" role="status">{{ soundNotice }}</p>
+    <p v-if="wakeNotice !== null" class="alert alert-caution" role="status">{{ wakeNotice }}</p>
+
+    <div class="conductor-card">
+      <div class="conductor-step">
+        <h3>{{ currentStep?.label ?? 'Ready' }}</h3>
+        <span class="chip">Step {{ stepCounter }}</span>
+      </div>
+      <p class="conductor-hint" aria-live="polite">{{ currentStep?.hint ?? 'Press Start.' }}</p>
+      <p class="conductor-timer" role="timer" :aria-label="`${Math.ceil(state.remainingSec)} seconds left in this step`">
+        {{ timerText }}
+      </p>
+      <div
+        class="conductor-progress"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="progressRounded"
+        :aria-label="`Test pack ${progressRounded} percent complete`"
+      >
+        <span :style="{ width: `${state.progressPct}%` }"></span>
+      </div>
+      <p class="conductor-next">
+        Total {{ formatConductorClock(state.elapsedSec) }} / {{ formatConductorClock(state.totalSec) }}
+        · Next: {{ nextStep?.label ?? 'Disarm & save log' }}
+      </p>
+      <p v-if="preset.safetyNote !== null" class="alert alert-caution">{{ preset.safetyNote }}</p>
+    </div>
+
+    <div class="conductor-actions">
+      <button type="button" class="btn" :aria-label="primaryLabel" @click="onPrimary">
+        {{ primaryLabel }}
+      </button>
+      <button type="button" class="btn btn-quiet" aria-label="Previous step" @click="onPrev">
+        Prev
+      </button>
+      <button type="button" class="btn btn-quiet" aria-label="Skip step" @click="onSkip">
+        Skip
+      </button>
+      <button type="button" class="btn btn-quiet" aria-label="Stop and reset" @click="onStop">
+        Stop
+      </button>
+      <button type="button" class="btn btn-quiet" aria-label="Restart test pack" @click="onRestart">
+        Restart
+      </button>
+    </div>
+
+    <div class="row">
+      <button type="button" class="btn btn-quiet" @click="copyChecklist">
+        Copy pocket checklist
+      </button>
+      <span class="chip">{{ preset.label }}</span>
+    </div>
+    <p v-if="copyNote !== null" class="empty" role="status">{{ copyNote }}</p>
+    <pre v-if="checklistText !== null" class="conductor-checklist">{{ checklistText }}</pre>
+
+    <details class="conductor-details">
+      <summary>Edit step durations</summary>
+      <div class="conductor-duration-grid">
+        <label v-for="(step, index) in preset.steps" :key="step.id">
+          <span>{{ step.label }}</span>
+          <input
+            type="number"
+            :min="step.minSec"
+            step="0.5"
+            :value="state.durations[index] ?? step.minSec"
+            :aria-label="`${step.label} duration in seconds`"
+            @change="onDuration(index, $event)"
+          />
+        </label>
+      </div>
+      <p class="empty">
+        Minimums keep each maneuver long enough to be useful. Non-finite or too-small values clamp
+        to the minimum.
+      </p>
+    </details>
+
+    <p class="empty">
+      After landing, load the <code>.bbl</code> and <code>diff all</code> into
+      <a href="#top">Full Loop</a> for the next tune.
+    </p>
+  </section>
+</template>
