@@ -117,7 +117,7 @@ const barHeights = computed(() => {
           </p>
         </template>
 
-        <h3>Roll+Yaw camera view <span class="chip chip-caution">[VERIFY] V-7</span></h3>
+        <h3>Roll+Yaw camera view</h3>
         <p v-if="metrics.cameraRollYaw === null" class="empty">
           Not applicable without a setpoint stream (Stick-First has no camera view).
         </p>
@@ -159,6 +159,15 @@ const barHeights = computed(() => {
               </tr>
             </tbody>
           </table>
+          <details class="ui-disclosure">
+            <summary>{{ t('common.technicalDetails') }}</summary>
+            <div class="ui-disclosure-body">
+              <p>
+                Camera transform is an unverified first-principles convention (Roll+Yaw body to
+                camera view). Sign validation in simulation and signed real logs stays open.
+              </p>
+            </div>
+          </details>
         </template>
       </template>
     </div>

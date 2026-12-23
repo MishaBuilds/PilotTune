@@ -119,10 +119,6 @@ function onFile(event: Event): void {
             <dd>{{ store.logInfo?.fileName }} ({{ store.logInfo?.byteLength.toLocaleString('en-US') }} bytes)</dd>
           </div>
           <div>
-            <dt>File SHA-256</dt>
-            <dd><code class="sha">{{ store.logInfo?.sha256 }}</code></dd>
-          </div>
-          <div>
             <dt>Log firmware</dt>
             <dd><code>{{ store.logHeader.version.raw }}</code> (family {{ store.logHeader.version.family }})</dd>
           </div>
@@ -139,6 +135,17 @@ function onFile(event: Event): void {
             <dd>{{ store.logSummary?.issues.length ?? 0 }}</dd>
           </div>
         </dl>
+        <details class="ui-disclosure">
+          <summary>{{ t('common.technicalDetails') }}</summary>
+          <div class="ui-disclosure-body">
+            <dl class="kv">
+              <div>
+                <dt>File SHA-256</dt>
+                <dd><code class="sha">{{ store.logInfo?.sha256 }}</code></dd>
+              </div>
+            </dl>
+          </div>
+        </details>
 
         <div v-if="store.logSessions.length > 0" class="session-picker">
           <label v-if="store.logSessions.length > 1" class="field">

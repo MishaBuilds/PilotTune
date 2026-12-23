@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import type { CraftProfile, RiskLevel, SettingDelta } from '@pilottune/tuner-rules';
+import type { RiskLevel, SettingDelta } from '@pilottune/tuner-rules';
 import { cliBlockText, rollbackBlockText } from '../lib/cli-text';
 import { copyText, isClipboardAvailable } from '../lib/clipboard';
 import { dependentWarnings } from '../lib/plan-selection';
@@ -10,13 +10,6 @@ import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
 const { t } = useI18n();
-
-const PROFILES: readonly CraftProfile[] = [
-  '5-inch-racing',
-  '5-inch-freestyle',
-  'tinywhoop-1s',
-  'unknown',
-];
 
 const copyState = ref<'idle' | 'copied' | 'fallback'>('idle');
 const clipboardReady = isClipboardAvailable();
@@ -76,8 +69,8 @@ function card(delta: SettingDelta): ReturnType<typeof reasonCard> {
   return reasonCard(delta.reasonCode);
 }
 
-function riskChip(risk: RiskLevel): string {
-  return risk === 'high' ? 'chip-fail' : risk === 'medium' ? 'chip-caution' : 'chip-ok';
+function riskBadge(risk: RiskLevel): string {
+  return risk === 'high' ? 'danger' : risk === 'medium' ? 'warn' : 'ok';
 }
 
 async function copyCli(): Promise<void> {
@@ -99,12 +92,18 @@ function selectFallback(event: Event): void {
   <section class="panel" aria-labelledby="plan-title">
     <div class="panel-head">
       <h2 id="plan-title">{{ t('panel.plan') }}</h2>
-      <label class="field field-narrow">
-        <span>{{ t('plan.craftProfile') }}</span>
-        <select :value="store.profile" @change="store.setProfile(($event.target as HTMLSelectElement).value as CraftProfile)">
-          <option v-for="id in PROFILES" :key="id" :value="id">{{ id }}</option>
-        </select>
-      </label>
+      <span
+        v-if="store.plan !== null"
+        class="ui-badge"
+        :class="store.plan.writeRecommendationsAllowed ? 'ok' : 'danger'"
+      >
+        {{ t('plan.writeRecommendations') }}
+        {{
+          store.plan.writeRecommendationsAllowed
+            ? t('plan.writeAllowed')
+            : t('plan.writeBlocked')
+        }}
+      </span>
     </div>
 
     <div class="panel-body">
@@ -112,7 +111,14 @@ function selectFallback(event: Event): void {
         <strong>{{ t('plan.blocked') }}</strong> {{ store.planGate.reason }}
       </p>
 
-      <button type="button" class="btn" @click="store.buildPlanNow()">{{ t('plan.build') }}</button>
+      <div class="ui-row-center">
+        <button type="button" class="ui-btn primary" @click="store.buildPlanNow()">
+          {{ t('plan.build') }}
+        </button>
+        <span v-if="store.plan !== null" class="ui-badge">
+          {{ t('plan.firmware') }} {{ store.plan.firmware.raw }}
+        </span>
+      </div>
 
       <div v-if="store.planBlockers !== null" class="alert alert-error" role="alert">
         <p v-for="blocker in store.planBlockers" :key="blocker.code">
@@ -121,85 +127,115 @@ function selectFallback(event: Event): void {
       </div>
 
       <template v-if="store.plan !== null">
-        <p>
-          Plan <code>{{ store.plan.id }}</code> · {{ t('plan.firmware') }}
-          <code>{{ store.plan.firmware.raw }}</code> ·
-          <span
-            :class="store.plan.writeRecommendationsAllowed ? 'chip chip-ok' : 'chip chip-fail'"
-          >
-            {{ t('plan.writeRecommendations') }}
-            {{ store.plan.writeRecommendationsAllowed ? t('plan.writeAllowed') : t('plan.writeBlocked') }}
-          </span>
-        </p>
-
-        <table v-if="store.plan.deltas.length > 0" class="table">
-          <caption class="sr-only">{{ t('plan.tableCaption') }}</caption>
-          <thead>
-            <tr>
-              <th scope="col"><span class="sr-only">{{ t('plan.colInclude') }}</span></th>
-              <th scope="col">{{ t('plan.colKey') }}</th>
-              <th scope="col">{{ t('plan.colOld') }}</th>
-              <th scope="col">{{ t('plan.colNew') }}</th>
-              <th scope="col">{{ t('plan.colWhy') }}</th>
-              <th scope="col">{{ t('plan.colConfidence') }}</th>
-              <th scope="col">{{ t('plan.colClamp') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="delta in store.plan.deltas" :key="delta.key">
-              <td>
-                <input
-                  type="checkbox"
-                  :checked="isSelected(delta.key)"
-                  :aria-label="t('plan.includeAria', { key: delta.key })"
-                  @change="toggle(delta.key)"
-                />
-              </td>
-              <th scope="row"><code>{{ delta.key }}</code></th>
-              <td><code>{{ delta.oldValue }}</code></td>
-              <td><code>{{ delta.newValue }}</code></td>
-              <td>
-                <div class="reason-card">
-                  <strong>{{ card(delta).title }}</strong>
-                  <p>{{ card(delta).why }}</p>
-                  <span :class="['chip', riskChip(card(delta).risk)]">
-                    {{ t('plan.risk', { risk: card(delta).risk }) }}
-                  </span>
-                  <code class="reason-code">{{ delta.reasonCode }}</code>
-                </div>
-              </td>
-              <td>{{ delta.confidence.toFixed(2) }}</td>
-              <td>
-                <span v-if="delta.clamped" class="chip chip-caution">
-                  {{ t('plan.clamped', { value: delta.requestedValue ?? '—' }) }}
-                </span>
-                <span v-else class="chip chip-ok">{{ t('plan.no') }}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-else class="empty">{{ t('plan.noDeltas') }}</p>
-
-        <div v-if="store.plan.deltas.length > 0" class="row selection-row">
-          <span>{{ t('plan.selected', { selected: selectedCount, total: deltas.length }) }}</span>
-          <button type="button" class="btn btn-quiet" :disabled="allSelected" @click="selectAll">
-            {{ t('plan.selectAll') }}
-          </button>
-          <button type="button" class="btn btn-quiet" :disabled="selectedCount === 0" @click="selectNone">
-            {{ t('plan.none') }}
+        <div v-if="store.plan.deltas.length === 0" class="ui-empty">
+          <span class="ui-empty-icon" aria-hidden="true">◎</span>
+          <p>{{ t('plan.noDeltas') }}</p>
+          <button type="button" class="ui-btn secondary" @click="store.buildPlanNow()">
+            {{ t('plan.build') }}
           </button>
         </div>
 
-        <h3>{{ t('plan.diagnostics') }}</h3>
-        <ul v-if="store.plan.diagnostics.length > 0" class="hint-list">
-          <li v-for="(entry, index) in store.plan.diagnostics" :key="index" class="hint-item">
-            <span :class="entry.severity === 'warning' ? 'chip chip-caution' : 'chip chip-ok'">
-              {{ entry.severity }}
-            </span>
-            <code>{{ entry.code }}</code> {{ entry.message }}
-          </li>
-        </ul>
-        <p v-else class="empty">{{ t('plan.noDiagnostics') }}</p>
+        <div
+          v-else
+          class="rec-list"
+          role="group"
+          :aria-label="t('plan.cardListAria')"
+        >
+          <article
+            v-for="(delta, index) in store.plan.deltas"
+            :key="delta.key"
+            class="rec-card"
+            :class="{ selected: isSelected(delta.key) }"
+          >
+            <input
+              :id="`rec-${index}`"
+              type="checkbox"
+              :checked="isSelected(delta.key)"
+              :aria-label="t('plan.includeAria', { key: delta.key })"
+              @change="toggle(delta.key)"
+            />
+            <div class="rec-body">
+              <label :for="`rec-${index}`" class="rec-head">
+                <code class="rec-key">{{ delta.key }}</code>
+                <span class="rec-change">
+                  <code>{{ delta.oldValue }}</code>
+                  <span aria-hidden="true">→</span>
+                  <code>{{ delta.newValue }}</code>
+                </span>
+                <span class="ui-badge" :class="riskBadge(card(delta).risk)">
+                  {{ t('plan.risk', { risk: card(delta).risk }) }}
+                </span>
+              </label>
+              <p class="rec-title">{{ card(delta).title }}</p>
+              <p class="rec-why">{{ card(delta).why }}</p>
+              <details class="ui-disclosure ui-disclosure-inline">
+                <summary>{{ t('plan.technicalDetails') }}</summary>
+                <div class="ui-disclosure-body">
+                  <dl class="plan-detail-grid">
+                    <div>
+                      <dt>{{ t('plan.reasonCode') }}</dt>
+                      <dd><code>{{ delta.reasonCode }}</code></dd>
+                    </div>
+                    <div>
+                      <dt>{{ t('plan.colConfidence') }}</dt>
+                      <dd>{{ delta.confidence.toFixed(2) }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ t('plan.colClamp') }}</dt>
+                      <dd>
+                        <template v-if="delta.clamped">
+                          {{ t('plan.clamped', { value: delta.requestedValue ?? '—' }) }}
+                        </template>
+                        <template v-else>{{ t('plan.no') }}</template>
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </details>
+            </div>
+          </article>
+        </div>
+
+        <div v-if="store.plan.deltas.length > 0" class="ui-card plan-summary">
+          <div class="plan-summary-count">
+            <strong>{{ t('plan.selected', { selected: selectedCount, total: deltas.length }) }}</strong>
+            <span>{{ t('plan.summaryHint') }}</span>
+          </div>
+          <div class="plan-summary-actions">
+            <button
+              type="button"
+              class="ui-btn ghost compact"
+              :disabled="allSelected"
+              @click="selectAll"
+            >
+              {{ t('plan.selectAll') }}
+            </button>
+            <button
+              type="button"
+              class="ui-btn ghost compact"
+              :disabled="selectedCount === 0"
+              @click="selectNone"
+            >
+              {{ t('plan.none') }}
+            </button>
+            <button
+              type="button"
+              class="ui-btn primary cta"
+              :disabled="!canCopyCli"
+              @click="copyCli"
+            >
+              {{ t('plan.copyCli') }}
+            </button>
+            <button
+              type="button"
+              class="ui-btn secondary cta"
+              :disabled="rollbackText === ''"
+              @click="copyRollback"
+            >
+              {{ t('plan.copyRollback') }}
+            </button>
+          </div>
+        </div>
 
         <template v-if="store.plan.writeRecommendationsAllowed">
           <div v-if="conflictWarnings.length > 0" class="alert alert-caution" role="alert">
@@ -208,38 +244,94 @@ function selectFallback(event: Event): void {
             </p>
           </div>
 
-          <h3>{{ t('plan.cliHeading', { count: selectedCount }) }}</h3>
-          <pre class="cli-preview" :aria-label="t('plan.cliPreviewAria')">{{
-            cliText === '' ? t('plan.noSelection') : cliText
-          }}</pre>
-          <h3>{{ t('plan.rollbackHeading') }}</h3>
-          <pre class="cli-preview" :aria-label="t('plan.rollbackPreviewAria')">{{
-            rollbackText === '' ? t('plan.noSelection') : rollbackText
-          }}</pre>
-
-          <div class="row">
-            <button type="button" class="btn" :disabled="!canCopyCli" @click="copyCli">
-              {{ t('plan.copyCli') }}
-            </button>
-            <button type="button" class="btn btn-quiet" :disabled="rollbackText === ''" @click="copyRollback">
-              {{ t('plan.copyRollback') }}
-            </button>
+          <div class="cli-grid">
+            <div class="cli-block">
+              <div class="cli-block-head">
+                <h3>{{ t('plan.cliHeading', { count: selectedCount }) }}</h3>
+                <button
+                  type="button"
+                  class="ui-btn secondary compact"
+                  :disabled="!canCopyCli"
+                  @click="copyCli"
+                >
+                  {{ t('plan.copyCli') }}
+                </button>
+              </div>
+              <pre class="cli-preview" :aria-label="t('plan.cliPreviewAria')">{{
+                cliText === '' ? t('plan.noSelection') : cliText
+              }}</pre>
+            </div>
+            <div class="cli-block">
+              <div class="cli-block-head">
+                <h3>{{ t('plan.rollbackHeading') }}</h3>
+                <button
+                  type="button"
+                  class="ui-btn secondary compact"
+                  :disabled="rollbackText === ''"
+                  @click="copyRollback"
+                >
+                  {{ t('plan.copyRollback') }}
+                </button>
+              </div>
+              <pre class="cli-preview" :aria-label="t('plan.rollbackPreviewAria')">{{
+                rollbackText === '' ? t('plan.noSelection') : rollbackText
+              }}</pre>
+            </div>
           </div>
+
           <p v-if="!clipboardReady" class="empty">{{ t('plan.clipboardUnavailable') }}</p>
-          <p v-if="copyState === 'copied'" class="empty">{{ t('plan.copied') }}</p>
+          <p v-if="copyState === 'copied'" class="empty" role="status">{{ t('plan.copied') }}</p>
           <template v-if="copyState === 'fallback'">
-            <p class="empty">{{ t('plan.fallback') }}</p>
-            <label class="field">
-              <span>{{ t('plan.cliBlock') }}</span>
-              <textarea readonly rows="5" spellcheck="false" :value="cliText" @focus="selectFallback"></textarea>
-            </label>
-            <label class="field">
-              <span>{{ t('plan.rollbackBlock') }}</span>
-              <textarea readonly rows="5" spellcheck="false" :value="rollbackText" @focus="selectFallback"></textarea>
-            </label>
+            <div class="plan-fallback">
+              <p class="empty">{{ t('plan.fallback') }}</p>
+              <label class="field">
+                <span>{{ t('plan.cliBlock') }}</span>
+                <textarea
+                  readonly
+                  rows="5"
+                  spellcheck="false"
+                  :value="cliText"
+                  @focus="selectFallback"
+                ></textarea>
+              </label>
+              <label class="field">
+                <span>{{ t('plan.rollbackBlock') }}</span>
+                <textarea
+                  readonly
+                  rows="5"
+                  spellcheck="false"
+                  :value="rollbackText"
+                  @focus="selectFallback"
+                ></textarea>
+              </label>
+            </div>
           </template>
           <p class="empty">{{ t('plan.pasteNote') }}</p>
         </template>
+
+        <details class="ui-disclosure">
+          <summary>{{ t('common.technicalDetails') }}</summary>
+          <div class="ui-disclosure-body">
+            <p>
+              Plan <code>{{ store.plan.id }}</code> · {{ t('plan.firmware') }}
+              <code>{{ store.plan.firmware.raw }}</code>
+            </p>
+            <h3>{{ t('plan.diagnostics') }}</h3>
+            <ul v-if="store.plan.diagnostics.length > 0" class="hint-list">
+              <li
+                v-for="(entry, index) in store.plan.diagnostics"
+                :key="index"
+                class="hint-item"
+              >
+                <span :class="entry.severity === 'warning' ? 'ui-badge warn' : 'ui-badge ok'">
+                  {{ entry.severity }}
+                </span>
+                <code>{{ entry.code }}</code> {{ entry.message }}
+              </li>
+            </ul>
+            <p v-else class="empty">{{ t('plan.noDiagnostics') }}</p>
+          </div>
+        </details>
       </template>
 
       <p v-else-if="store.planGate.ok" class="empty">{{ t('plan.gatesPassed') }}</p>

@@ -363,7 +363,7 @@ async function copyPreview(text: string): Promise<void> {
           </p>
 
           <p v-if="deflection === null" class="empty">
-            Stick heatmap unavailable: the rcCommand scale is unverified ([VERIFY] V-8).
+            Stick heatmap unavailable: the rcCommand scale is unverified. See Technical details.
           </p>
           <p v-else class="empty">
             MDI band 30–70%: {{ axisZones.midPct.toFixed(1) }}% of {{ axis }} active time ·
@@ -502,7 +502,7 @@ async function copyPreview(text: string): Promise<void> {
               <title>{{ hoverMarker?.note }}</title>
               <line :x1="hoverX" :y1="THROTTLE.top" :x2="hoverX" :y2="THROTTLE.bottom" class="curve-hover" />
               <text :x="hoverX + 5" :y="THROTTLE.top + 12" class="axis-label">
-                thr_hover {{ rates.thrHover }} [VERIFY]
+                thr_hover {{ rates.thrHover }} (unverified)
               </text>
             </g>
           </svg>
@@ -516,7 +516,7 @@ async function copyPreview(text: string): Promise<void> {
             limit {{ rates.throttleLimit.type
             }}{{ rates.throttleLimit.percent === null ? '' : ` ${rates.throttleLimit.percent}%` }}
             <span v-if="hoverMarker !== null" class="chip chip-caution">
-              thr_hover {{ rates.thrHover }} [VERIFY]
+              thr_hover {{ rates.thrHover }}
             </span>
           </p>
           <p v-if="limitWarning" class="alert alert-caution" role="status">
@@ -525,7 +525,7 @@ async function copyPreview(text: string): Promise<void> {
           </p>
           <p class="chart-caption">
             PilotTune preview from thr_mid / thr_expo; exact Betaflight throttle-curve parity and
-            thr_hover semantics are [VERIFY] V-9.
+            thr_hover semantics are unverified — see Technical details.
           </p>
 
           <div class="curve-controls">
@@ -582,6 +582,14 @@ async function copyPreview(text: string): Promise<void> {
         </template>
 
         <p v-if="copyNote !== null" class="empty" role="status">{{ copyNote }}</p>
+
+        <details class="ui-disclosure">
+          <summary>{{ t('common.technicalDetails') }}</summary>
+          <div class="ui-disclosure-body">
+            <p>{{ t('technical.v8') }}</p>
+            <p>{{ t('technical.v9') }}</p>
+          </div>
+        </details>
       </template>
     </div>
   </section>

@@ -19,6 +19,9 @@ const report = computed<DspReport | null>(() => {
   return found ?? null;
 });
 
+const PLOT = { left: 56, right: 920, top: 28, bottom: 136 } as const;
+const GRID_STEPS = [0, 0.25, 0.5, 0.75, 1] as const;
+
 function psdPath(spectrum: AxisSpectrum): string {
   const f = spectrum.frequenciesHz;
   const p = spectrum.psd;
@@ -36,9 +39,11 @@ function psdPath(spectrum: AxisSpectrum): string {
   }
   const dbSpan = Math.max(1e-6, dbMax - dbMin);
   const points: string[] = [];
+  const plotW = PLOT.right - PLOT.left;
+  const plotH = PLOT.bottom - PLOT.top;
   for (let i = 0; i < n; i++) {
-    const x = 20 + (940 * (f[i] ?? 0)) / Math.max(1e-9, fMax);
-    const y = 120 - (100 * (db[i]! - dbMin)) / dbSpan;
+    const x = PLOT.left + (plotW * (f[i] ?? 0)) / Math.max(1e-9, fMax);
+    const y = PLOT.bottom - (plotH * (db[i]! - dbMin)) / dbSpan;
     points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
   }
   return points.join(' ');
@@ -77,7 +82,7 @@ function visibleMarkers(spectrum: AxisSpectrum | null): readonly FftMarker[] {
 
 function hzToX(hz: number, spectrum: AxisSpectrum | null): number {
   const max = Math.max(1e-9, fMax(spectrum));
-  return 20 + (940 * Math.min(Math.max(0, hz), max)) / max;
+  return PLOT.left + ((PLOT.right - PLOT.left) * Math.min(Math.max(0, hz), max)) / max;
 }
 
 function markerWidth(marker: FftMarker, spectrum: AxisSpectrum | null): number {
@@ -116,15 +121,35 @@ function markerWidth(marker: FftMarker, spectrum: AxisSpectrum | null): number {
           <svg
             v-for="axis in axisOrder"
             :key="axis"
-            viewBox="0 0 960 150"
+            viewBox="0 0 960 176"
             class="fft-svg"
             role="img"
             :aria-label="`PSD ${axis} axis in dB over frequency in Hz, 0 to ${fMax(report.fftFiltered.axes[axis]!).toFixed(0)} Hz`"
           >
-            <text x="8" y="16" class="lane-label">{{ axis }} · PSD</text>
-            <text x="920" y="16" text-anchor="end" class="axis-label">Hz →</text>
-            <text x="8" y="126" class="axis-label">dB</text>
-            <line x1="20" y1="120" x2="960" y2="120" class="axis-line" />
+            <text x="16" y="18" class="lane-label">{{ axis }} · PSD (dB)</text>
+            <text x="920" y="18" text-anchor="end" class="axis-label">Hz →</text>
+            <g aria-hidden="true">
+              <line
+                v-for="step in GRID_STEPS"
+                :key="`h-${step}`"
+                :x1="PLOT.left"
+                :y1="PLOT.top + (PLOT.bottom - PLOT.top) * step"
+                :x2="PLOT.right"
+                :y2="PLOT.top + (PLOT.bottom - PLOT.top) * step"
+                class="curve-grid"
+              />
+              <line
+                v-for="step in GRID_STEPS"
+                :key="`v-${step}`"
+                :x1="PLOT.left + (PLOT.right - PLOT.left) * step"
+                :y1="PLOT.top"
+                :x2="PLOT.left + (PLOT.right - PLOT.left) * step"
+                :y2="PLOT.bottom"
+                class="curve-grid"
+              />
+              <line :x1="PLOT.left" :y1="PLOT.bottom" :x2="PLOT.right" :y2="PLOT.bottom" class="axis-line" />
+              <line :x1="PLOT.left" :y1="PLOT.top" :x2="PLOT.left" :y2="PLOT.bottom" class="axis-line" />
+            </g>
             <g
               v-for="marker in visibleMarkers(report.fftFiltered.axes[axis]!)"
               :key="marker.id"
@@ -135,17 +160,17 @@ function markerWidth(marker: FftMarker, spectrum: AxisSpectrum | null): number {
               <rect
                 v-if="marker.kind === 'zone'"
                 :x="hzToX(marker.minHz, report.fftFiltered.axes[axis]!)"
-                y="20"
+                :y="PLOT.top"
                 :width="markerWidth(marker, report.fftFiltered.axes[axis]!)"
-                height="100"
+                :height="PLOT.bottom - PLOT.top"
                 class="fft-zone"
               />
               <line
                 v-else
                 :x1="hzToX(marker.minHz, report.fftFiltered.axes[axis]!)"
-                y1="20"
+                :y1="PLOT.top"
                 :x2="hzToX(marker.minHz, report.fftFiltered.axes[axis]!)"
-                y2="120"
+                :y2="PLOT.bottom"
                 class="fft-marker-line"
               />
             </g>
@@ -154,12 +179,12 @@ function markerWidth(marker: FftMarker, spectrum: AxisSpectrum | null): number {
               :points="psdPath(report.fftFiltered.axes[axis]!)"
               class="fft-line"
             />
-            <text x="20" y="142" class="axis-label">0</text>
-            <text x="490" y="142" text-anchor="middle" class="axis-label">
+            <text :x="PLOT.left" y="158" class="axis-label">0</text>
+            <text :x="(PLOT.left + PLOT.right) / 2" y="158" text-anchor="middle" class="axis-label">
               {{ (fMax(report.fftFiltered.axes[axis]!) / 2).toFixed(0) }}
             </text>
-            <text x="940" y="142" text-anchor="end" class="axis-label">
-              {{ fMax(report.fftFiltered.axes[axis]!).toFixed(0) }}
+            <text :x="PLOT.right" y="158" text-anchor="end" class="axis-label">
+              {{ fMax(report.fftFiltered.axes[axis]!).toFixed(0) }} Hz
             </text>
           </svg>
           <p class="chart-caption">

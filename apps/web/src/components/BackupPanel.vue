@@ -24,7 +24,7 @@ async function onFile(event: Event): Promise<void> {
   <section class="panel" aria-labelledby="backup-title">
     <div class="panel-head">
       <h2 id="backup-title">{{ t('panel.backup') }}</h2>
-      <span v-if="store.backupBusy" class="chip chip-caution">hashing…</span>
+      <span v-if="store.backupBusy" class="ui-badge warn">hashing…</span>
     </div>
 
     <div class="panel-body">
@@ -79,11 +79,18 @@ async function onFile(event: Event): Promise<void> {
           <dt>Git hash</dt>
           <dd>{{ store.backup.identity.gitHash ?? '—' }}</dd>
         </div>
-        <div>
-          <dt>Backup SHA-256</dt>
-          <dd><code class="sha">{{ store.backup.sha256 }}</code></dd>
-        </div>
       </dl>
+      <details v-if="store.backup !== null" class="ui-disclosure">
+        <summary>{{ t('common.technicalDetails') }}</summary>
+        <div class="ui-disclosure-body">
+          <dl class="kv">
+            <div>
+              <dt>Backup SHA-256</dt>
+              <dd><code class="sha">{{ store.backup.sha256 }}</code></dd>
+            </div>
+          </dl>
+        </div>
+      </details>
     </div>
   </section>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { downloadTextFile } from '../lib/clipboard';
 import {
   compareFftSnapshots,
@@ -19,6 +19,7 @@ import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
 const { t } = useI18n();
+const props = defineProps<{ demoSignal?: number }>();
 
 const repository = ref<FleetRepository | null>(null);
 const dbState = ref<'loading' | 'ready' | 'unavailable'>('loading');
@@ -246,11 +247,21 @@ async function addImportedProject(): Promise<void> {
   });
 }
 
+watch(
+  () => props.demoSignal ?? 0,
+  (next, previous) => {
+    if (next > previous && repository.value !== null) void loadWearDemo();
+  },
+);
+
 onMounted(() => {
   void (async () => {
     repository.value = await openFleetRepository();
     dbState.value = repository.value === null ? 'unavailable' : 'ready';
-    if (repository.value !== null) await guarded(refresh);
+    if (repository.value !== null) {
+      await guarded(refresh);
+      if ((props.demoSignal ?? 0) > 0) await loadWearDemo();
+    }
   })();
 });
 </script>
@@ -386,11 +397,18 @@ onMounted(() => {
           <h3>Opened session</h3>
           <dl class="kv">
             <div><dt>Saved</dt><dd>{{ selectedSession.savedAt }}</dd></div>
-            <div><dt>Record id</dt><dd><code>{{ selectedSession.record.id }}</code></dd></div>
             <div><dt>Mode / profile</dt><dd>{{ selectedSession.record.mode }} / {{ selectedSession.record.profile }}</dd></div>
             <div><dt>Plan deltas</dt><dd>{{ selectedSession.record.plan?.deltas.length ?? 0 }}</dd></div>
-            <div><dt>Backup SHA-256</dt><dd><code class="sha">{{ selectedSession.record.rawCliBackup?.sha256 ?? '—' }}</code></dd></div>
           </dl>
+          <details class="ui-disclosure">
+            <summary>{{ t('common.technicalDetails') }}</summary>
+            <div class="ui-disclosure-body">
+              <dl class="kv">
+                <div><dt>Record id</dt><dd><code>{{ selectedSession.record.id }}</code></dd></div>
+                <div><dt>Backup SHA-256</dt><dd><code class="sha">{{ selectedSession.record.rawCliBackup?.sha256 ?? '—' }}</code></dd></div>
+              </dl>
+            </div>
+          </details>
           <button type="button" class="btn btn-quiet" @click="downloadRecord(selectedSession.record)">
             Export this session JSON
           </button>

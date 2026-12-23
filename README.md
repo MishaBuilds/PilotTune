@@ -2,14 +2,22 @@
 
 Local-first Betaflight tuning workbench for FPV pilots. PilotTune reads a `diff all` backup, Blackbox logs (`.bbl` / `.bfl`), and stick input to produce explainable tuning steps with a copyable CLI block and rollback block. Everything runs in your browser — no backend, no account, no upload.
 
-> **Status: `v0.1.0-alpha` released; `v0.2.0-alpha` feature-complete (PR-0 → PR-20).** Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. v0.2 adds an **experimental** WebSerial MSP/CLI panel (mock-tested only, never validated on a real FC), a local IndexedDB fleet history with FFT wear comparison, a `diff all` migration wizard, power-sag diagnostics, Pilot DNA transfer, an offline Field Conductor, a 2D Stick Trainer, an **EN/RU** interface, and a shareable Team Config Card (PNG + compact `#share=` link). The default FC path is still manual: paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures and four real BF 4.5.2 logs; real BF 2025.12 / 2026.12 logs, a real TinyWhoop log, and real hardware validation (`V-3`, `V-5`, `V-7`, `V-8`) are still awaited.
+> **Status: `v0.1.0-alpha` released; `v0.2.0-alpha` feature-complete (PR-0 → PR-21).** Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. v0.2 adds an **experimental** WebSerial MSP/CLI panel (mock-tested only, never validated on a real FC), a local IndexedDB fleet history with FFT wear comparison, a `diff all` migration wizard, power-sag diagnostics, Pilot DNA transfer, an offline Field Conductor, a 2D Stick Trainer, an **EN/RU** interface, a shareable Team Config Card (PNG + compact `#share=` link), and the PR-21 dark telemetry design system with an App Shell (`Start / Tune / Lab / Tools`) and a guided 3-step Tune flow. The default FC path is still manual: paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures and four real BF 4.5.2 logs; real BF 2025.12 / 2026.12 logs, a real TinyWhoop log, and real hardware validation (`V-3`, `V-5`, `V-7`, `V-8`) are still awaited.
+
+## Navigation
+
+- **Start** — clean landing with two guided path cards: **Full Loop** (`Open Full Loop` / `Try 5" Race demo`) and **Stick-First** (`Open Stick-First` / `Try 1S Whoop demo`), plus quick links to migration, Stick Trainer, Field Conductor, and the local Fleet Wear demo.
+- **Tune** — a guided 3-step wizard: `1. Input` (backup + log, or Stick-First inputs), `2. Analysis` (KPI strip + one active view: `Segments`, `FFT & Filters`, `Power`, `Pilot & Curves`), and `3. Plan & CLI` (human recommendation cards, selection summary, `Copy CLI` / `Copy Rollback CLI`). Raw `[VERIFY]` codes, reason codes, hashes, and audit dumps stay inside collapsed **Technical details** disclosures.
+- **Lab** — `Rates & Curves`, `Stick Trainer`, `Pilot DNA`, and `Power` tabs.
+- **Tools** — `Migration`, `Field Conductor`, `Fleet`, `FC Connect` (experimental), plus session file export/import.
+- **Mobile** (`<= 720px`) uses a fixed 4-item bottom navigation bar with safe-area padding; the header stays compact with the `EN / RU` toggle and, once a session exists, the **Share** button (opens the Team Config Card in a modal).
 
 ## Trying it instantly
 
-`pnpm dev` opens the workbench with two one-click demos on the start screen, no files needed:
+`pnpm dev` opens the Start screen with two one-click demos, no files needed:
 
-- **Try Demo: 5" Race** loads a paired BF 2026.12 `diff all` and a compact binary `.bbl` through the Full Loop pipeline (parse in Worker, demo labels, analysis, plan).
-- **Try Demo: 1S TinyWhoop** loads a BF 4.5 `diff all` with `dshot_idle_value` and RPM keys plus a 60 Hz synthetic stick capture, showing honest degradation (tremor disabled, CMV degraded) and the safe plan delta.
+- **Try 5" Race demo** loads a paired BF 2026.12 `diff all` and a compact binary `.bbl` through the Full Loop pipeline (parse in Worker, demo labels, analysis, plan).
+- **Try 1S TinyWhoop demo** loads a BF 4.5 `diff all` with `dshot_idle_value` and RPM keys plus a 60 Hz synthetic stick capture, showing honest degradation (tremor disabled, CMV degraded) and the safe plan delta.
 
 Both demos use committed synthetic, seeded data. They are not a substitute for a real log or a real radio.
 
@@ -141,6 +149,7 @@ Open research items are tracked as `[VERIFY]` in the PRD and related documents. 
 | PR-18 | `apps/web`: offline audio Field Conductor for the 8-maneuver test pack |
 | PR-19 | `apps/web`: in-browser 2D stick calibration mini-trainer |
 | PR-20 | `apps/web`: EN/RU i18n and the shareable Team Config Card (PNG + `#share=` link) |
+| PR-21 | `apps/web`: full UI/UX redesign — design system, Start/Tune/Lab/Tools App Shell, guided Tune wizard, visual polish |
 
 ## License and clean-room policy
 

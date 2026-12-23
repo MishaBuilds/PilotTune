@@ -202,7 +202,7 @@ async function copyCli(): Promise<void> {
           </table>
         </div>
 
-        <details :open="fallbackVisible">
+        <details class="ui-disclosure" :open="fallbackVisible">
           <summary>Migrated CLI script (preview)</summary>
           <pre
             class="cli-preview"

@@ -67,31 +67,37 @@ function matchText(match: boolean | null): string {
           <code>{{ store.sameSession.status }}</code>. No CLI block will be generated.
         </div>
 
-        <table v-if="store.sameSession.fields.length > 0" class="table">
-          <caption class="sr-only">
-            Identity fields of the backup and the log
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Field</th>
-              <th scope="col">Backup</th>
-              <th scope="col">Log</th>
-              <th scope="col">Result</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="field in store.sameSession.fields" :key="field.field">
-              <th scope="row">{{ fieldLabel(field.field) }}</th>
-              <td>{{ field.backupValue ?? '—' }}</td>
-              <td>{{ field.logValue ?? '—' }}</td>
-              <td>{{ matchText(field.match) }}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <p class="empty">
-          Backup SHA-256: <code class="sha">{{ store.sameSession.backupSha256 ?? '—' }}</code>
-        </p>
+        <details v-if="store.sameSession.fields.length > 0" class="ui-disclosure">
+          <summary>{{ t('common.technicalDetails') }}</summary>
+          <div class="ui-disclosure-body">
+            <div class="table-scroll">
+              <table class="table">
+                <caption class="sr-only">
+                  Identity fields of the backup and the log
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Field</th>
+                    <th scope="col">Backup</th>
+                    <th scope="col">Log</th>
+                    <th scope="col">Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="field in store.sameSession.fields" :key="field.field">
+                    <th scope="row">{{ fieldLabel(field.field) }}</th>
+                    <td>{{ field.backupValue ?? '—' }}</td>
+                    <td>{{ field.logValue ?? '—' }}</td>
+                    <td>{{ matchText(field.match) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="empty">
+              Backup SHA-256: <code class="sha">{{ store.sameSession.backupSha256 ?? '—' }}</code>
+            </p>
+          </div>
+        </details>
       </template>
     </div>
   </section>

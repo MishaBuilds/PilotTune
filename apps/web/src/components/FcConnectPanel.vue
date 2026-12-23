@@ -14,7 +14,6 @@ import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
-const { t } = useI18n();
 
 // WebSerial is not in lib.dom yet; the client only needs this structural shape.
 const navigatorLike = (
@@ -48,6 +47,8 @@ function describeError(error: unknown): string {
   if (error instanceof FcClientError) return `${error.code}: ${error.message}`;
   return String(error);
 }
+
+const { t } = useI18n();
 
 async function connect(): Promise<void> {
   if (!supported || busy.value) return;
@@ -100,7 +101,7 @@ async function readBackup(): Promise<void> {
     backupSha.value = backup.sha256;
     backupConfirmed.value = false;
     lastApplyOk.value = false;
-    message.value = `diff all captured (${backup.text.length} chars, SHA-256 ${backup.sha256}). Save it and confirm before writing.`;
+    message.value = `diff all captured (${backup.text.length} chars). Save it and confirm before writing.`;
   } catch (error) {
     errorText.value = describeError(error);
   } finally {
@@ -237,9 +238,14 @@ async function save(): Promise<void> {
           </button>
         </div>
 
-        <p v-if="backupSha !== null" class="empty">
-          Session backup SHA-256: <code class="sha">{{ backupSha }}</code>
-        </p>
+        <details v-if="backupSha !== null" class="ui-disclosure">
+          <summary>{{ t('common.technicalDetails') }}</summary>
+          <div class="ui-disclosure-body">
+            <p>
+              Session backup SHA-256: <code class="sha">{{ backupSha }}</code>
+            </p>
+          </div>
+        </details>
 
         <label v-if="backupSha !== null" class="check-row">
           <input v-model="backupConfirmed" type="checkbox" />

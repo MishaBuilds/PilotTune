@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import type { TuneMode } from '@pilottune/tuner-rules';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import type { CraftProfile, TuneMode } from '@pilottune/tuner-rules';
 import BackupPanel from './components/BackupPanel.vue';
 import ConductorPanel from './components/ConductorPanel.vue';
 import CurvesPanel from './components/CurvesPanel.vue';
-import DemoLauncher from './components/DemoLauncher.vue';
 import DnaTransferPanel from './components/DnaTransferPanel.vue';
 import FcConnectPanel from './components/FcConnectPanel.vue';
 import FftPanel from './components/FftPanel.vue';
@@ -23,15 +22,76 @@ import TimelinePanel from './components/TimelinePanel.vue';
 import TrainerPanel from './components/TrainerPanel.vue';
 import { readShareHash, type ShareDecodeResult } from './lib/config-card';
 import { downloadTextFile } from './lib/clipboard';
-import { useI18n } from './lib/i18n';
+import { formatHz, formatValue } from './lib/format';
+import { useI18n, type MessageKey } from './lib/i18n';
 import { useAppStore } from './stores/app';
 import { useSessionStore } from './stores/session';
+
+type Section = 'start' | 'tune' | 'lab' | 'tools';
+type TuneStep = 1 | 2 | 3;
+type AnalysisTab = 'segments' | 'fft' | 'power' | 'pilot';
+type LabTab = 'rates' | 'trainer' | 'dna' | 'power';
+type ToolsTab = 'migration' | 'conductor' | 'fleet' | 'fc';
+
+interface NavItem {
+  readonly id: Section;
+  readonly labelKey: MessageKey;
+  readonly shortKey: MessageKey;
+  readonly icon: string;
+}
+
+const NAV: readonly NavItem[] = [
+  { id: 'start', labelKey: 'nav.start', shortKey: 'nav.startShort', icon: 'M5 4.5 19 12 5 19.5V4.5Z' },
+  {
+    id: 'tune',
+    labelKey: 'nav.tune',
+    shortKey: 'nav.tuneShort',
+    icon: 'M4 7h16M4 17h16M9 4v6M15 14v6',
+  },
+  {
+    id: 'lab',
+    labelKey: 'nav.lab',
+    shortKey: 'nav.labShort',
+    icon: 'M9 3h6M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3',
+  },
+  {
+    id: 'tools',
+    labelKey: 'nav.tools',
+    shortKey: 'nav.toolsShort',
+    icon: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4 2.6-2.6Z',
+  },
+];
+
+const VERIFY_KEYS: readonly MessageKey[] = [
+  'technical.v1',
+  'technical.v2',
+  'technical.v3',
+  'technical.v4',
+  'technical.v5',
+  'technical.v6',
+  'technical.v7',
+  'technical.v8',
+  'technical.v9',
+];
+
+const PROFILES: readonly CraftProfile[] = [
+  '5-inch-racing',
+  '5-inch-freestyle',
+  'tinywhoop-1s',
+  'unknown',
+];
 
 const store = useSessionStore();
 const appStore = useAppStore();
 const { t, locale, toggleLocale } = useI18n();
 
-const cameraOpen = ref(false);
+const activeSection = ref<Section>('start');
+const tuneStep = ref<TuneStep>(1);
+const analysisTab = ref<AnalysisTab>('segments');
+const labTab = ref<LabTab>('rates');
+const toolsTab = ref<ToolsTab>('migration');
+const shareOpen = ref(false);
+const fleetDemoSignal = ref(0);
 const privacyNotice = ref<string | null>(null);
 const importMessage = computed(() => store.importError);
 
@@ -39,12 +99,131 @@ const importMessage = computed(() => store.importError);
 const shareLink = ref<ShareDecodeResult | null>(null);
 const shareConfig = computed(() => (shareLink.value?.ok === true ? shareLink.value.config : null));
 
-onMounted(() => {
-  shareLink.value = readShareHash(window.location.hash);
+const hasSession = computed(() => store.backup !== null || store.logHeader !== null);
+
+const activeMetrics = computed(() =>
+  store.mode === 'stick-first' ? store.stickMetrics : store.metrics,
+);
+
+const statusDiff = computed(() => {
+  if (store.mode === 'stick-first') return store.backup === null ? null : 'backup-gated';
+  return store.sameSession?.status ?? null;
 });
 
-function setMode(event: Event): void {
-  store.setMode((event.target as HTMLSelectElement).value as TuneMode);
+const statusHealth = computed(() => {
+  if (store.mode === 'stick-first') return store.stickAudit === null ? null : 'insufficient-data';
+  return store.health?.status ?? null;
+});
+
+const healthDisplay = computed(() => statusHealth.value ?? t('tune.statusMissing'));
+const firmwareDisplay = computed(() => store.backup?.version.raw ?? t('tune.statusMissing'));
+const diffDisplay = computed(() => statusDiff.value ?? t('tune.statusMissing'));
+
+const kpiRate = computed(() => {
+  const rate =
+    store.mode === 'stick-first'
+      ? (store.captureRates?.axisUpdateRateHz ?? store.captureRecord?.timebase.effectiveRxRateHz ?? null)
+      : (store.metrics?.timebase.effectiveRxRateHz ?? null);
+  return rate === null ? t('tune.noData') : formatHz(rate);
+});
+
+const kpiPower = computed(() => {
+  const cell = store.powerReport?.cellMinV ?? null;
+  return cell === null ? t('tune.noData') : `${formatValue(cell, 2)} V`;
+});
+
+const kpiPilot = computed(() => {
+  const value = activeMetrics.value?.mdi.valuePct ?? null;
+  return value === null ? t('tune.noData') : `${formatValue(value, 1)} %`;
+});
+
+const canContinueInput = computed(() => {
+  if (store.backup === null) return false;
+  if (store.mode === 'full-loop') return store.parseState === 'done' && store.logHeader !== null;
+  return true;
+});
+
+onMounted(() => {
+  shareLink.value = readShareHash(window.location.hash);
+  window.addEventListener('keydown', onKeydown);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown);
+});
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && shareOpen.value) closeShare();
+}
+
+function go(section: Section): void {
+  activeSection.value = section;
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function openTune(mode: TuneMode): void {
+  store.setMode(mode);
+  tuneStep.value = 1;
+  go('tune');
+}
+
+async function tryRaceDemo(): Promise<void> {
+  store.setMode('full-loop');
+  go('tune');
+  await store.loadRaceDemo();
+  analysisTab.value = 'segments';
+  tuneStep.value = 2;
+}
+
+async function tryWhoopDemo(): Promise<void> {
+  store.setMode('stick-first');
+  go('tune');
+  await store.loadWhoopDemo();
+  analysisTab.value = 'segments';
+  tuneStep.value = 2;
+}
+
+function continueFromInput(): void {
+  if (!canContinueInput.value) return;
+  if (store.mode === 'full-loop') {
+    if (!store.analysisDone && !store.analysisBusy) store.runAnalysis();
+  } else if (store.stickMetrics === null && store.captureRecord !== null) {
+    store.computeStickFirstMetrics();
+  }
+  tuneStep.value = 2;
+}
+
+function setTuneStep(step: TuneStep): void {
+  tuneStep.value = step;
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function openLab(tab: LabTab): void {
+  labTab.value = tab;
+  go('lab');
+}
+
+function openTool(tab: ToolsTab): void {
+  toolsTab.value = tab;
+  go('tools');
+}
+
+function openFleetDemo(): void {
+  toolsTab.value = 'fleet';
+  fleetDemoSignal.value++;
+  go('tools');
+}
+
+function openShare(): void {
+  shareOpen.value = true;
+}
+
+function closeShare(): void {
+  shareOpen.value = false;
+}
+
+function setProfile(event: Event): void {
+  store.setProfile((event.target as HTMLSelectElement).value as CraftProfile);
 }
 
 function onExport(): void {
@@ -73,181 +252,728 @@ function dismissShare(): void {
 function loadShareIntoPreview(): void {
   if (shareConfig.value === null) return;
   appStore.setShareConfig(shareConfig.value);
-  document.getElementById('share-card')?.scrollIntoView({ block: 'start' });
+  shareOpen.value = true;
 }
 
 function sendShareToDna(): void {
   if (shareConfig.value === null) return;
   appStore.sendToDna(shareConfig.value);
   dismissShare();
+  openLab('dna');
 }
 </script>
 
 <template>
-  <div class="shell">
+  <div class="app-shell">
     <header class="topbar">
-      <a class="wordmark" href="#top" :aria-label="t('app.home')">PilotTune</a>
-      <nav class="topbar-controls" :aria-label="t('app.mode')">
-        <label class="field field-narrow">
-          <span class="sr-only">{{ t('app.mode') }}</span>
-          <select :value="store.mode" @change="setMode">
-            <option value="full-loop">{{ t('app.modeFullLoop') }}</option>
-            <option value="stick-first">{{ t('app.modeStickFirst') }}</option>
-          </select>
-        </label>
-        <button
-          type="button"
-          class="btn btn-quiet locale-toggle"
-          :aria-label="locale === 'en' ? t('app.languageToRu') : t('app.languageToEn')"
-          @click="toggleLocale()"
+      <div class="topbar-inner">
+        <a
+          class="brand"
+          href="#top"
+          :aria-label="t('app.home')"
+          @click.prevent="go('start')"
         >
-          <span :class="{ 'locale-active': locale === 'en' }">EN</span>
-          <span aria-hidden="true">/</span>
-          <span :class="{ 'locale-active': locale === 'ru' }">RU</span>
-        </button>
-        <button type="button" class="btn btn-quiet" @click="onExport">
-          {{ t('app.exportSession') }}
-        </button>
-        <label class="btn btn-quiet">
-          {{ t('app.importProject') }}
-          <input type="file" accept=".json,application/json" hidden @change="onImportFile" />
-        </label>
-      </nav>
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path
+              d="M16 2.5 28 9.5v13L16 29.5 4 22.5v-13L16 2.5Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M11 22V10h5.2c3.4 0 5.4 1.8 5.4 4.6 0 2.9-2 4.7-5.4 4.7H14V22h-3Zm3-7.2h2c1.7 0 2.6-.8 2.6-2.1 0-1.3-.9-2.1-2.6-2.1h-2v4.2Z"
+              fill="currentColor"
+            />
+          </svg>
+          <span>PilotTune</span>
+        </a>
+
+        <nav class="top-nav" :aria-label="t('nav.aria')">
+          <button
+            v-for="item in NAV"
+            :key="item.id"
+            type="button"
+            class="nav-tab"
+            :class="{ active: activeSection === item.id }"
+            :aria-current="activeSection === item.id ? 'page' : undefined"
+            @click="go(item.id)"
+          >
+            {{ t(item.labelKey) }}
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button
+            type="button"
+            class="ui-btn secondary locale-toggle"
+            :aria-label="locale === 'en' ? t('app.languageToRu') : t('app.languageToEn')"
+            @click="toggleLocale()"
+          >
+            <span :class="locale === 'en' ? 'locale-active' : 'locale-idle'">EN</span>
+            <span aria-hidden="true">/</span>
+            <span :class="locale === 'ru' ? 'locale-active' : 'locale-idle'">RU</span>
+          </button>
+          <button
+            v-if="hasSession"
+            type="button"
+            class="ui-btn secondary"
+            @click="openShare"
+          >
+            {{ t('app.share') }}
+          </button>
+        </div>
+      </div>
     </header>
 
-    <main id="top">
-      <section class="hero hero-compact" aria-labelledby="hero-title">
-        <p class="eyebrow">{{ t('app.eyebrow') }}</p>
-        <h1 id="hero-title" class="hero-compact-title">{{ t('app.title') }}</h1>
-        <p class="lede">{{ t('app.lede') }}</p>
-      </section>
-
+    <main id="top" class="app-main">
+      <!-- 1. Start -->
       <section
-        v-if="shareLink !== null"
-        class="share-banner"
-        :class="shareLink.ok ? 'alert alert-caution' : 'alert alert-error'"
-        role="status"
-        aria-live="polite"
+        v-if="activeSection === 'start'"
+        class="section-stack start-section"
+        aria-labelledby="hero-title"
       >
-        <template v-if="shareLink.ok">
-          <strong>{{ t('share.bannerTitle') }}</strong>
-          <p class="share-banner-summary">
-            {{
-              t('share.bannerSummary', {
-                craftClass: shareLink.config.craftClass,
-                version: shareLink.config.bfVersion,
-                angle:
-                  shareLink.config.cameraAngleDeg === null
-                    ? t('share.unknown')
-                    : t('share.degrees', { deg: shareLink.config.cameraAngleDeg }),
-                rates:
-                  shareLink.config.rates === null
-                    ? t('share.bannerNoRates')
-                    : t('share.bannerRates'),
-                deltas: shareLink.config.deltas.length,
-              })
-            }}
-          </p>
-          <div class="row">
-            <button type="button" class="btn" @click="loadShareIntoPreview">
-              {{ t('share.bannerLoad') }}
-            </button>
-            <button type="button" class="btn btn-quiet" @click="sendShareToDna">
-              {{ t('share.bannerToDna') }}
-            </button>
-            <button type="button" class="btn btn-quiet" @click="dismissShare">
-              {{ t('share.bannerDismiss') }}
-            </button>
-          </div>
-        </template>
-        <template v-else>
-          <p>{{ t('share.bannerInvalid', { message: shareLink.message }) }}</p>
-          <button type="button" class="btn btn-quiet" @click="dismissShare">
-            {{ t('share.bannerDismiss') }}
-          </button>
-        </template>
-      </section>
-
-      <DemoLauncher />
-
-      <ConductorPanel />
-
-      <TrainerPanel />
-
-      <p v-if="privacyNotice !== null" class="alert alert-caution" role="status">
-        {{ privacyNotice }}
-      </p>
-      <p v-if="importMessage !== null" class="alert alert-error" role="alert">
-        {{ t('app.importRejected', { message: importMessage }) }}
-      </p>
-      <p v-else-if="store.importedProject !== null" class="alert alert-caution" role="status">
-        {{
-          t('app.importedProject', {
-            count: store.importedProject.sessions.length,
-            schema: store.importedProject.schemaVersion,
-          })
-        }}
-      </p>
-
-      <BackupPanel />
-      <FcConnectPanel />
-
-      <template v-if="store.mode === 'full-loop'">
-        <LogPanel />
-        <SameSessionCard />
-        <TimelinePanel />
-
-        <template v-if="store.parseState === 'done'">
-          <FftPanel />
-          <StepResponsePanel />
-          <CurvesPanel />
-          <PowerPanel />
-          <PilotMetricsPanel source="full-loop" />
-          <HealthPanel source="full-loop" />
-          <label v-if="!cameraOpen" class="row">
-            <button type="button" class="btn btn-quiet" @click="cameraOpen = true">
-              {{ t('app.cameraOverride') }}
-            </button>
-          </label>
-          <label v-else class="field field-narrow">
-            <span>
+        <div
+          v-if="shareLink !== null"
+          class="ui-card share-banner"
+          role="status"
+          aria-live="polite"
+        >
+          <template v-if="shareLink.ok">
+            <span class="ui-badge accent">{{ t('share.bannerTitle') }}</span>
+            <p class="share-banner-summary">
               {{
-                t('app.cameraAngle', {
-                  value: store.cameraAngleFromBackup ?? t('app.cameraAbsent'),
+                t('share.bannerSummary', {
+                  craftClass: shareLink.config.craftClass,
+                  version: shareLink.config.bfVersion,
+                  angle:
+                    shareLink.config.cameraAngleDeg === null
+                      ? t('share.unknown')
+                      : t('share.degrees', { deg: shareLink.config.cameraAngleDeg }),
+                  rates:
+                    shareLink.config.rates === null
+                      ? t('share.bannerNoRates')
+                      : t('share.bannerRates'),
+                  deltas: shareLink.config.deltas.length,
                 })
               }}
+            </p>
+            <div class="ui-row">
+              <button type="button" class="ui-btn primary" @click="loadShareIntoPreview">
+                {{ t('share.bannerLoad') }}
+              </button>
+              <button type="button" class="ui-btn secondary" @click="sendShareToDna">
+                {{ t('share.bannerToDna') }}
+              </button>
+              <button type="button" class="ui-btn ghost" @click="dismissShare">
+                {{ t('share.bannerDismiss') }}
+              </button>
+            </div>
+          </template>
+          <template v-else>
+            <p class="alert alert-error" role="alert">
+              {{ t('share.bannerInvalid', { message: shareLink.message }) }}
+            </p>
+            <button type="button" class="ui-btn secondary" @click="dismissShare">
+              {{ t('share.bannerDismiss') }}
+            </button>
+          </template>
+        </div>
+
+        <div class="hero">
+          <p class="eyebrow">{{ t('app.eyebrow') }}</p>
+          <h1 id="hero-title">{{ t('app.title') }}</h1>
+          <p class="lede">{{ t('app.lede') }}</p>
+          <span class="ui-badge accent">{{ t('start.badge') }}</span>
+        </div>
+
+        <div class="path-grid">
+          <article class="ui-card path-card">
+            <span class="ui-badge accent">{{ t('start.fullLoopTag') }}</span>
+            <h2>{{ t('start.fullLoopTitle') }}</h2>
+            <p>{{ t('start.fullLoopBody') }}</p>
+            <ul class="path-points">
+              <li>{{ t('start.fullLoopPoint1') }}</li>
+              <li>{{ t('start.fullLoopPoint2') }}</li>
+              <li>{{ t('start.fullLoopPoint3') }}</li>
+            </ul>
+            <div class="path-actions">
+              <button type="button" class="ui-btn primary cta" @click="openTune('full-loop')">
+                {{ t('start.openFullLoop') }}
+              </button>
+              <button
+                type="button"
+                class="ui-btn secondary cta"
+                :disabled="store.demoBusy !== null"
+                @click="tryRaceDemo"
+              >
+                {{ t('start.tryRaceDemo') }}
+              </button>
+            </div>
+          </article>
+
+          <article class="ui-card path-card">
+            <span class="ui-badge accent">{{ t('start.stickTag') }}</span>
+            <h2>{{ t('start.stickTitle') }}</h2>
+            <p>{{ t('start.stickBody') }}</p>
+            <ul class="path-points">
+              <li>{{ t('start.stickPoint1') }}</li>
+              <li>{{ t('start.stickPoint2') }}</li>
+              <li>{{ t('start.stickPoint3') }}</li>
+            </ul>
+            <div class="path-actions">
+              <button type="button" class="ui-btn primary cta" @click="openTune('stick-first')">
+                {{ t('start.openStickFirst') }}
+              </button>
+              <button
+                type="button"
+                class="ui-btn secondary cta"
+                :disabled="store.demoBusy !== null"
+                @click="tryWhoopDemo"
+              >
+                {{ t('start.tryWhoopDemo') }}
+              </button>
+            </div>
+          </article>
+        </div>
+
+        <div class="quick-grid">
+          <button type="button" class="quick-card" @click="openTool('migration')">
+            <span class="quick-icon" aria-hidden="true">01</span>
+            <span>
+              <strong>{{ t('start.quickMigrationTitle') }}</strong>
+              <span>{{ t('start.quickMigrationBody') }}</span>
             </span>
-            <input
-              v-model="store.cameraAngleInput"
-              type="number"
-              min="0"
-              max="90"
-              step="1"
-              :placeholder="t('app.cameraPlaceholder')"
-            />
+          </button>
+          <button type="button" class="quick-card" @click="openLab('trainer')">
+            <span class="quick-icon" aria-hidden="true">02</span>
+            <span>
+              <strong>{{ t('start.quickTrainerTitle') }}</strong>
+              <span>{{ t('start.quickTrainerBody') }}</span>
+            </span>
+          </button>
+          <button type="button" class="quick-card" @click="openTool('conductor')">
+            <span class="quick-icon" aria-hidden="true">03</span>
+            <span>
+              <strong>{{ t('start.quickConductorTitle') }}</strong>
+              <span>{{ t('start.quickConductorBody') }}</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="start-foot">
+          <button type="button" class="ui-btn ghost" @click="openFleetDemo">
+            {{ t('start.fleetWearDemo') }} →
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. Tune -->
+      <section
+        v-else-if="activeSection === 'tune'"
+        class="section-stack"
+        aria-labelledby="tune-title"
+      >
+        <div class="section-heading tune-toolbar">
+          <div>
+            <p class="eyebrow">{{ t('tune.eyebrow') }}</p>
+            <h1 id="tune-title">{{ t('tune.title') }}</h1>
+            <p>{{ t('tune.lede') }}</p>
+          </div>
+          <div class="ui-tabs" role="group" :aria-label="t('tune.modeAria')">
+            <button
+              type="button"
+              class="ui-tab"
+              :class="{ active: store.mode === 'full-loop' }"
+              :aria-pressed="store.mode === 'full-loop'"
+              @click="store.setMode('full-loop')"
+            >
+              {{ t('app.modeFullLoop') }}
+            </button>
+            <button
+              type="button"
+              class="ui-tab"
+              :class="{ active: store.mode === 'stick-first' }"
+              :aria-pressed="store.mode === 'stick-first'"
+              @click="store.setMode('stick-first')"
+            >
+              {{ t('app.modeStickFirst') }}
+            </button>
+          </div>
+        </div>
+
+        <div class="tune-toolbar">
+          <nav class="stepper" :aria-label="t('tune.title')">
+            <button
+              type="button"
+              class="step-btn"
+              :class="{ active: tuneStep === 1, done: tuneStep > 1 }"
+              :aria-current="tuneStep === 1 ? 'step' : undefined"
+              @click="setTuneStep(1)"
+            >
+              {{ t('tune.step1') }}
+            </button>
+            <button
+              type="button"
+              class="step-btn"
+              :class="{ active: tuneStep === 2, done: tuneStep > 2 }"
+              :aria-current="tuneStep === 2 ? 'step' : undefined"
+              @click="setTuneStep(2)"
+            >
+              {{ t('tune.step2') }}
+            </button>
+            <button
+              type="button"
+              class="step-btn"
+              :class="{ active: tuneStep === 3 }"
+              :aria-current="tuneStep === 3 ? 'step' : undefined"
+              @click="setTuneStep(3)"
+            >
+              {{ t('tune.step3') }}
+            </button>
+          </nav>
+
+          <div class="status-strip">
+            <span class="status-item">
+              {{ t('tune.statusClass') }}: <strong>{{ store.profile }}</strong>
+            </span>
+            <span class="status-item">
+              {{ t('tune.statusFirmware') }}: <strong>{{ firmwareDisplay }}</strong>
+            </span>
+            <span class="status-item">
+              {{ t('tune.statusDiff') }}: <strong>{{ diffDisplay }}</strong>
+            </span>
+            <span class="status-item">
+              {{ t('tune.statusHealth') }}: <strong>{{ healthDisplay }}</strong>
+            </span>
+          </div>
+        </div>
+
+        <!-- Step 1: Input -->
+        <div v-if="tuneStep === 1" class="stage">
+          <div class="stage-head">
+            <h2>{{ t('tune.step1Title') }}</h2>
+            <p>{{ t('tune.step1Lede') }}</p>
+          </div>
+
+          <p v-if="store.demoError !== null" class="alert alert-error" role="alert">
+            {{ store.demoError }}
+          </p>
+          <p v-else-if="store.demoNotice !== null" class="alert alert-caution" role="status">
+            {{ store.demoNotice }}
+          </p>
+
+          <template v-if="store.mode === 'full-loop'">
+            <div class="grid-panels">
+              <BackupPanel />
+              <LogPanel />
+            </div>
+            <SameSessionCard />
+            <div class="step-actions step-actions-end">
+              <button
+                type="button"
+                class="ui-btn primary cta"
+                :disabled="!canContinueInput"
+                @click="continueFromInput"
+              >
+                {{ t('tune.continue') }} →
+              </button>
+            </div>
+          </template>
+
+          <template v-else>
+            <StickFirstPanel />
+            <div class="step-actions step-actions-end">
+              <button
+                type="button"
+                class="ui-btn primary cta"
+                :disabled="!canContinueInput"
+                @click="continueFromInput"
+              >
+                {{ t('tune.continue') }} →
+              </button>
+            </div>
+          </template>
+        </div>
+
+        <!-- Step 2: Analysis -->
+        <div v-else-if="tuneStep === 2" class="stage">
+          <div class="stage-head">
+            <h2>{{ t('tune.step2Title') }}</h2>
+            <p>{{ t('tune.step2Lede') }}</p>
+          </div>
+
+          <p v-if="store.analysisBusy" class="alert alert-caution" role="status">
+            {{ t('tune.analysisRunning') }}
+          </p>
+
+          <div class="stat-grid">
+            <article class="ui-stat">
+              <span class="ui-stat-label">{{ t('tune.kpiHealth') }}</span>
+              <span class="ui-stat-value">{{ healthDisplay }}</span>
+              <span class="ui-stat-sub">{{ t('tune.kpiHealthSub') }}</span>
+            </article>
+            <article class="ui-stat">
+              <span class="ui-stat-label">{{ t('tune.kpiRate') }}</span>
+              <span class="ui-stat-value">{{ kpiRate }}</span>
+              <span class="ui-stat-sub">{{ t('tune.kpiRateSub') }}</span>
+            </article>
+            <article class="ui-stat">
+              <span class="ui-stat-label">{{ t('tune.kpiPower') }}</span>
+              <span class="ui-stat-value">{{ kpiPower }}</span>
+              <span class="ui-stat-sub">{{ t('tune.kpiPowerSub') }}</span>
+            </article>
+            <article class="ui-stat">
+              <span class="ui-stat-label">{{ t('tune.kpiPilot') }}</span>
+              <span class="ui-stat-value">{{ kpiPilot }}</span>
+              <span class="ui-stat-sub">{{ t('tune.kpiPilotSub') }}</span>
+            </article>
+          </div>
+
+          <div class="ui-tabs" role="tablist" :aria-label="t('tune.tabsAria')">
+            <button
+              type="button"
+              role="tab"
+              class="ui-tab"
+              :class="{ active: analysisTab === 'segments' }"
+              :aria-selected="analysisTab === 'segments'"
+              @click="analysisTab = 'segments'"
+            >
+              {{ t('tune.tabSegments') }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="ui-tab"
+              :class="{ active: analysisTab === 'fft' }"
+              :aria-selected="analysisTab === 'fft'"
+              @click="analysisTab = 'fft'"
+            >
+              {{ t('tune.tabFft') }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="ui-tab"
+              :class="{ active: analysisTab === 'power' }"
+              :aria-selected="analysisTab === 'power'"
+              @click="analysisTab = 'power'"
+            >
+              {{ t('tune.tabPower') }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="ui-tab"
+              :class="{ active: analysisTab === 'pilot' }"
+              :aria-selected="analysisTab === 'pilot'"
+              @click="analysisTab = 'pilot'"
+            >
+              {{ t('tune.tabPilot') }}
+            </button>
+          </div>
+
+          <div class="tab-pane" role="tabpanel">
+            <template v-if="analysisTab === 'segments'">
+              <div v-if="store.mode === 'stick-first'" class="ui-empty">
+                <span class="ui-empty-icon" aria-hidden="true">≈</span>
+                <p>{{ t('tune.stickOnlySegments') }}</p>
+                <button type="button" class="ui-btn secondary" @click="analysisTab = 'pilot'">
+                  {{ t('tune.openPilot') }}
+                </button>
+              </div>
+              <TimelinePanel v-else />
+            </template>
+
+            <template v-else-if="analysisTab === 'fft'">
+              <template v-if="store.mode === 'full-loop'">
+                <FftPanel />
+                <StepResponsePanel />
+              </template>
+              <div v-else class="ui-empty">
+                <span class="ui-empty-icon" aria-hidden="true">∿</span>
+                <p>{{ t('tune.fftUnavailable') }}</p>
+                <button type="button" class="ui-btn secondary" @click="analysisTab = 'pilot'">
+                  {{ t('tune.openPilot') }}
+                </button>
+              </div>
+            </template>
+
+            <template v-else-if="analysisTab === 'power'">
+              <PowerPanel />
+            </template>
+
+            <template v-else>
+              <PilotMetricsPanel :source="store.mode === 'stick-first' ? 'stick-first' : 'full-loop'" />
+              <CurvesPanel />
+              <HealthPanel :source="store.mode === 'stick-first' ? 'stick-first' : 'full-loop'" />
+              <section
+                v-if="store.mode === 'full-loop' && store.parseState === 'done'"
+                class="panel"
+              >
+                <div class="panel-head">
+                  <h2>{{ t('app.cameraOverride') }}</h2>
+                </div>
+                <label class="field field-narrow">
+                  <span>
+                    {{
+                      t('app.cameraAngle', {
+                        value: store.cameraAngleFromBackup ?? t('app.cameraAbsent'),
+                      })
+                    }}
+                  </span>
+                  <input
+                    v-model="store.cameraAngleInput"
+                    type="number"
+                    min="0"
+                    max="90"
+                    step="1"
+                    :placeholder="t('app.cameraPlaceholder')"
+                  />
+                </label>
+              </section>
+            </template>
+          </div>
+
+          <details class="ui-disclosure">
+            <summary>{{ t('common.technicalDetails') }}</summary>
+            <div class="ui-disclosure-body">
+              <p>{{ t('technical.intro') }}</p>
+              <ul class="hint-list">
+                <li v-for="key in VERIFY_KEYS" :key="key">{{ t(key) }}</li>
+              </ul>
+            </div>
+          </details>
+
+          <div class="step-actions">
+            <button type="button" class="ui-btn secondary" @click="setTuneStep(1)">
+              ← {{ t('tune.back') }}
+            </button>
+            <button type="button" class="ui-btn primary cta" @click="setTuneStep(3)">
+              {{ t('tune.next') }} →
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 3: Plan & CLI -->
+        <div v-else class="stage">
+          <div class="stage-head">
+            <h2>{{ t('tune.step3Title') }}</h2>
+            <p>{{ t('tune.step3Lede') }}</p>
+          </div>
+
+          <div class="ui-row-center">
+            <label class="field field-narrow">
+              <span>{{ t('plan.craftProfile') }}</span>
+              <select :value="store.profile" @change="setProfile">
+                <option v-for="id in PROFILES" :key="id" :value="id">{{ id }}</option>
+              </select>
+            </label>
+          </div>
+
+          <PlanPanel />
+
+          <div class="step-actions">
+            <button type="button" class="ui-btn secondary" @click="setTuneStep(2)">
+              ← {{ t('tune.back') }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Lab -->
+      <section
+        v-else-if="activeSection === 'lab'"
+        class="section-stack"
+        aria-labelledby="lab-title"
+      >
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">{{ t('lab.eyebrow') }}</p>
+            <h1 id="lab-title">{{ t('lab.title') }}</h1>
+            <p>{{ t('lab.lede') }}</p>
+          </div>
+        </div>
+
+        <div class="ui-tabs" role="tablist" :aria-label="t('lab.tabsAria')">
+          <button
+            type="button"
+            role="tab"
+            class="ui-tab"
+            :class="{ active: labTab === 'rates' }"
+            :aria-selected="labTab === 'rates'"
+            @click="labTab = 'rates'"
+          >
+            {{ t('lab.tabRates') }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="ui-tab"
+            :class="{ active: labTab === 'trainer' }"
+            :aria-selected="labTab === 'trainer'"
+            @click="labTab = 'trainer'"
+          >
+            {{ t('lab.tabTrainer') }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="ui-tab"
+            :class="{ active: labTab === 'dna' }"
+            :aria-selected="labTab === 'dna'"
+            @click="labTab = 'dna'"
+          >
+            {{ t('lab.tabDna') }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="ui-tab"
+            :class="{ active: labTab === 'power' }"
+            :aria-selected="labTab === 'power'"
+            @click="labTab = 'power'"
+          >
+            {{ t('lab.tabPower') }}
+          </button>
+        </div>
+
+        <div class="tab-pane" role="tabpanel">
+          <CurvesPanel v-if="labTab === 'rates'" />
+          <TrainerPanel v-else-if="labTab === 'trainer'" />
+          <DnaTransferPanel v-else-if="labTab === 'dna'" />
+          <PowerPanel v-else />
+        </div>
+      </section>
+
+      <!-- 4. Tools -->
+      <section v-else class="section-stack" aria-labelledby="tools-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">{{ t('tools.eyebrow') }}</p>
+            <h1 id="tools-title">{{ t('tools.title') }}</h1>
+            <p>{{ t('tools.lede') }}</p>
+          </div>
+        </div>
+
+        <div class="ui-tabs" role="tablist" :aria-label="t('tools.tabsAria')">
+          <button
+            type="button"
+            role="tab"
+            class="ui-tab"
+            :class="{ active: toolsTab === 'migration' }"
+            :aria-selected="toolsTab === 'migration'"
+            @click="toolsTab = 'migration'"
+          >
+            {{ t('tools.tabMigration') }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="ui-tab"
+            :class="{ active: toolsTab === 'conductor' }"
+            :aria-selected="toolsTab === 'conductor'"
+            @click="toolsTab = 'conductor'"
+          >
+            {{ t('tools.tabConductor') }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="ui-tab"
+            :class="{ active: toolsTab === 'fleet' }"
+            :aria-selected="toolsTab === 'fleet'"
+            @click="toolsTab = 'fleet'"
+          >
+            {{ t('tools.tabFleet') }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="ui-tab"
+            :class="{ active: toolsTab === 'fc' }"
+            :aria-selected="toolsTab === 'fc'"
+            @click="toolsTab = 'fc'"
+          >
+            {{ t('tools.tabFc') }}
+          </button>
+        </div>
+
+        <div class="tab-pane" role="tabpanel">
+          <MigrationPanel v-if="toolsTab === 'migration'" />
+          <ConductorPanel
+            v-else-if="toolsTab === 'conductor'"
+            @go-tune="openTune('full-loop')"
+          />
+          <FleetPanel v-else-if="toolsTab === 'fleet'" :demo-signal="fleetDemoSignal" />
+          <FcConnectPanel v-else />
+        </div>
+
+        <div class="tools-transfer">
+          <h2>{{ t('tools.sessionTitle') }}</h2>
+          <button type="button" class="ui-btn secondary" @click="onExport">
+            {{ t('app.exportSession') }}
+          </button>
+          <label class="ui-btn secondary">
+            {{ t('app.importProject') }}
+            <input type="file" accept=".json,application/json" hidden @change="onImportFile" />
           </label>
-        </template>
-      </template>
-
-      <template v-else>
-        <StickFirstPanel />
-        <PowerPanel />
-        <CurvesPanel />
-        <PilotMetricsPanel source="stick-first" />
-        <HealthPanel source="stick-first" />
-      </template>
-
-      <DnaTransferPanel />
-      <MigrationPanel />
-      <PlanPanel />
-      <ShareCardPanel />
-      <FleetPanel />
+        </div>
+        <p v-if="privacyNotice !== null" class="alert alert-caution" role="status">
+          {{ privacyNotice }}
+        </p>
+        <p v-if="importMessage !== null" class="alert alert-error" role="alert">
+          {{ t('app.importRejected', { message: importMessage }) }}
+        </p>
+        <p v-else-if="store.importedProject !== null" class="alert alert-caution" role="status">
+          {{
+            t('app.importedProject', {
+              count: store.importedProject.sessions.length,
+              schema: store.importedProject.schemaVersion,
+            })
+          }}
+        </p>
+      </section>
     </main>
+
+    <nav class="bottom-nav" :aria-label="t('nav.aria')">
+      <button
+        v-for="item in NAV"
+        :key="item.id"
+        type="button"
+        class="bottom-nav-item"
+        :class="{ active: activeSection === item.id }"
+        :aria-current="activeSection === item.id ? 'page' : undefined"
+        @click="go(item.id)"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path :d="item.icon" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>{{ t(item.shortKey) }}</span>
+      </button>
+    </nav>
 
     <footer class="footer">
       <span>{{ t('app.footerLicense') }}</span>
       <span>{{ t('app.footerBrowser') }}</span>
       <span>{{ t('app.footerCleanRoom') }}</span>
     </footer>
+
+    <div v-if="shareOpen" class="modal-backdrop" @click.self="closeShare">
+      <div class="ui-modal" role="dialog" aria-modal="true" :aria-label="t('panel.share')">
+        <div class="ui-modal-head">
+          <h2>{{ t('panel.share') }}</h2>
+          <button
+            type="button"
+            class="ui-btn ghost compact"
+            :aria-label="t('share.closeAria')"
+            @click="closeShare"
+          >
+            {{ t('common.close') }}
+          </button>
+        </div>
+        <ShareCardPanel />
+      </div>
+    </div>
   </div>
 </template>

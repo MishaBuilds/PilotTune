@@ -19,6 +19,7 @@ import { copyText } from '../lib/clipboard';
 import { useI18n, type MessageKey } from '../lib/i18n';
 
 const { t } = useI18n();
+const emit = defineEmits<{ goTune: [] }>();
 
 const presets = CONDUCTOR_PRESETS;
 const presetId = ref<ConductorPresetId>('race5');
@@ -161,7 +162,13 @@ async function onPrimary(): Promise<void> {
     return;
   }
   const engine = ensureSound();
-  await engine.enable();
+  // A headless or output-less browser may never resolve resume(); never block Start.
+  await Promise.race([
+    engine.enable(),
+    new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 250);
+    }),
+  ]);
   if (keepScreenOn.value) {
     const held = await engine.requestWakeLock();
     if (!held) {
@@ -396,7 +403,7 @@ onBeforeUnmount(() => {
     <p v-if="copyNote !== null" class="empty" role="status">{{ copyNote }}</p>
     <pre v-if="checklistText !== null" class="conductor-checklist">{{ checklistText }}</pre>
 
-    <details class="conductor-details">
+    <details class="conductor-details ui-disclosure">
       <summary>{{ t('conductor.editDurations') }}</summary>
       <div class="conductor-duration-grid">
         <label v-for="(step, index) in preset.steps" :key="step.id">
@@ -416,7 +423,9 @@ onBeforeUnmount(() => {
 
     <p class="empty">
       {{ t('conductor.afterLandingBefore')
-      }}<a href="#top">{{ t('conductor.fullLoopLink') }}</a
+      }}<button type="button" class="link-btn" @click="emit('goTune')">{{
+        t('conductor.fullLoopLink')
+      }}</button
       >{{ t('conductor.afterLandingAfter') }}
     </p>
   </section>

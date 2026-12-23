@@ -110,6 +110,7 @@ watch(
     ratesOrigin.value = 'imported';
     notice.value = t('share.dnaLoaded');
   },
+  { immediate: true },
 );
 
 function presetById(id: string): Preset | undefined {
@@ -249,7 +250,7 @@ const tableRows = computed(() =>
 const targetCli = computed(() => {
   const lines = [
     `# Pilot DNA transfer: source ${sourceAngle.value} deg -> target ${targetAngle.value} deg`,
-    `# tilt compensation blend ${blendPct.value}% [VERIFY] V-7`,
+    `# tilt compensation blend ${blendPct.value}% (unverified camera geometry)`,
     '# Review before pasting. Save `diff all` first.',
   ];
   for (const axis of RATE_AXES) {
@@ -317,8 +318,8 @@ function onRange(field: 'blend' | 'center' | 'max', event: Event): void {
 
     <div class="panel-body">
       <p class="empty">
-        Carry Actual Rates between quad classes and camera angles. The tilt geometry is
-        <strong>[VERIFY] V-7</strong>: exact for a flat coordinated turn, not a substitute for flight feel.
+        Carry Actual Rates between quad classes and camera angles. The tilt geometry is a
+        first-principles convention, not a substitute for flight feel — see Technical details.
       </p>
 
       <div class="row">
@@ -518,10 +519,16 @@ function onRange(field: 'blend' | 'center' | 'max', event: Event): void {
         </li>
       </ul>
       <p class="chart-caption">
-        [VERIFY] V-7: yaw projection from a flat coordinated turn. Camera angles are clamped to
-        5–75° for the formula and the yaw scale to 0.6–1.8. Class labels are metadata; only the
-        visible scale sliders change the rates.
+        Yaw projection from a flat coordinated turn. Camera angles are clamped to 5–75° for the
+        formula and the yaw scale to 0.6–1.8. Class labels are metadata; only the visible scale
+        sliders change the rates. See Technical details for open verification items.
       </p>
+      <details class="ui-disclosure">
+        <summary>{{ t('common.technicalDetails') }}</summary>
+        <div class="ui-disclosure-body">
+          <p>{{ t('technical.v7') }}</p>
+        </div>
+      </details>
 
       <div class="row">
         <button type="button" class="btn" @click="copyTargetCli">Copy Target CLI</button>

@@ -315,17 +315,17 @@ const plot: PlotRect = { cx: 0, cy: 0, radius: 0, left: 0, top: 0, right: 0, bot
 let cssSize = { width: 0, height: 0 };
 
 const COLORS = {
-  bg: '#0f141b',
-  grid: '#1e2732',
-  text: '#9fb0c3',
-  target: '#ffb454',
-  zoneFill: 'rgba(255, 180, 84, 0.14)',
-  player: '#5bd6a2',
-  trail: 'rgba(91, 214, 162, 0.4)',
-  gate: '#7cc4ff',
-  zoneLow: '#3d4a5a',
-  zoneMid: 'rgba(255, 180, 84, 0.55)',
-  zoneHigh: 'rgba(255, 123, 114, 0.6)',
+  bg: '#181d29',
+  grid: 'rgba(255, 255, 255, 0.09)',
+  text: '#94a3b8',
+  target: '#38bdf8',
+  zoneFill: 'rgba(56, 189, 248, 0.14)',
+  player: '#34d399',
+  trail: 'rgba(52, 211, 153, 0.4)',
+  gate: '#fbbf24',
+  zoneLow: '#475569',
+  zoneMid: 'rgba(251, 191, 36, 0.55)',
+  zoneHigh: 'rgba(251, 113, 133, 0.6)',
 };
 
 function resizeCanvas(): void {
@@ -724,6 +724,12 @@ onBeforeUnmount(() => {
           })
         }}
       </p>
+      <details class="ui-disclosure">
+        <summary>{{ t('common.technicalDetails') }}</summary>
+        <div class="ui-disclosure-body">
+          <p>{{ t('technical.v5') }}</p>
+        </div>
+      </details>
     </div>
   </section>
 </template>
