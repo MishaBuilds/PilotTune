@@ -35,6 +35,9 @@ jobs:
       - name: Reject copyleft license headers
         run: pnpm check:gpl
 
+      - name: Build workspace packages
+        run: pnpm --filter "./packages/*" build
+
       - name: Typecheck
         run: pnpm typecheck
 
