@@ -2,7 +2,7 @@
 
 Local-first Betaflight tuning workbench for FPV pilots. PilotTune reads a `diff all` backup, Blackbox logs (`.bbl` / `.bfl`), and stick input to produce explainable tuning steps with a copyable CLI block and rollback block. Everything runs in your browser — no backend, no account, no upload.
 
-> **Status: v0.1 implemented through PR-7.** Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. There is no FC write path: you paste the CLI yourself. PR-8 remains: real-log verification (`V-3`) and real-device verification (`V-5`).
+> **Status: v0.1.0-alpha.** Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. There is no FC write path: you paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures; real hardware validation is still pending (`V-3`, `V-5`, `V-7`, `V-8`).
 
 ## Trying it instantly
 
@@ -24,7 +24,7 @@ All committed fixtures are synthetic, seeded, and byte-reproducible (`fixtures/R
 
 ## Development
 
-Requirements: Node.js `>=22.18.0` and pnpm `12.30.1`.
+Requirements: Node.js `>=24` (see `.nvmrc`) and pnpm `12.30.1`.
 
 ```sh
 pnpm install
@@ -36,7 +36,22 @@ pnpm test
 pnpm build
 ```
 
-`pnpm dev` starts the `apps/web` Vite development server. `pnpm build` builds all workspace packages and the web app; the production bundle registers a tiny same-origin service worker for offline use.
+`pnpm dev` starts the `apps/web` Vite development server. `pnpm build` builds all workspace packages and the web app; the production bundle registers a tiny same-origin service worker for offline use. Build with `VITE_BASE_URL=/PilotTune/ pnpm build` for an absolute project-site base (the default relative base also works at root and on a subpath).
+
+Real-log testing is opt-in and skips cleanly without the variable:
+
+```sh
+PILOTTUNE_REAL_LOGS=/path/to/your/logs pnpm test:real
+```
+
+Never commit real logs. `fixtures/local/` is gitignored for local copies.
+
+## Deploying to GitHub Pages
+
+1. Push the repository to GitHub with `main` as the default branch.
+2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
+3. Push to `main` (or run the `Deploy to GitHub Pages` workflow manually). `.github/workflows/deploy.yml` builds `apps/web` with `VITE_BASE_URL=/PilotTune/` and deploys it.
+4. The site appears at `https://<owner>.github.io/PilotTune/`. The same build works at the origin root if you use a custom domain or a user/org site: the app shell, `manifest.webmanifest`, `sw.js`, and favicon all resolve relative to the deployed path.
 
 ## Privacy
 

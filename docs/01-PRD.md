@@ -260,6 +260,8 @@ These items are not settled facts. They must be resolved with cited evidence and
 | V-7 | Validation of `Roll+Yaw` body-to-camera transform in simulation and real logs | v0.1 `Roll+Yaw` metric sign convention | Simulated known rotations + signed real-log check |
 | V-8 | Raw-to-standard scale provenance: `rcCommand[0..3]` normalization, gyro full scale, motor output normalization | v0.1 normalized Full Loop stick metrics, throttle curve, clipping/saturation health, clipping window filter | Verified header fields/adapter mappings for BF 4.5, 2025.12, 2026.12+ and synthetic logs with known inputs |
 
+**Status at `0.1.0-alpha` (2026-12-23):** all eight items remain open. `V-3`, `V-5`, `V-7`, and `V-8` wait for real hardware logs or devices. `V-1`, `V-2`, and `V-4` are v0.2+ items. `V-6` is an owner action: search `PilotTune` directly on github.com (owner and repository) and npmjs.com (package) right before publishing the repository or package name.
+
 ## 12. Roadmap
 
 | PR | Scope | Exit condition |
@@ -274,7 +276,7 @@ These items are not settled facts. They must be resolved with cited evidence and
 | PR-7 | `stick-capture` + `apps/web`: WebHID adapter behind the existing seam, honest poll vs unique-update rates, one-click Full Loop and Stick-First demos, chart/UI polish, subpath-ready PWA shell | WebHID branches pass on mocks; a fast poll loop never inflates the device update rate; both demos run in the browser with no external requests |
 | PR-8 | Release hardening and real-device verification | `V-3` closed by real logs supplied via `PILOTTUNE_REAL_LOGS`; `V-5` closed by a real Gamepad/WebHID app; final acceptance checklist passes |
 
-PR-7 is implemented. PR-8 is not: `V-3` waits for real pilot logs through `PILOTTUNE_REAL_LOGS`, and `V-5` waits for a real app/device measurement. Synthetic fixtures prove encoder/decoder agreement, not hardware equality.
+PR-7 and the PR-8 release hygiene (Pages deploy, templates, changelog, Node 24) are implemented. Real-hardware verification is not: `V-3` waits for real pilot logs through `PILOTTUNE_REAL_LOGS`, and `V-5` waits for a real app/device measurement. Synthetic fixtures prove encoder/decoder agreement, not hardware equality.
 
 ## 13. Risks
 

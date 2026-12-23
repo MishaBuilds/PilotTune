@@ -1,0 +1,52 @@
+name: Real log / new Betaflight version report
+description: Report a real .bbl/.bfl log or a Betaflight version PilotTune does not handle.
+title: "[real-log] "
+labels: [real-log]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Do not attach personal data.** Remove or redact GPS/home coordinates, pilot and craft names,
+        > `craft_name`, location metadata, and any unanonymized dump.
+        > **Do not attach an unanonymized log.** Share only what is needed to reproduce the issue.
+        > If you are unsure, describe the problem first and wait for a maintainer to ask for a file.
+  - type: input
+    id: firmware
+    attributes:
+      label: Betaflight version
+      placeholder: "4.5.1 / 2025.12 / 2026.12"
+    validations:
+      required: true
+  - type: dropdown
+    id: file-kind
+    attributes:
+      label: What are you reporting
+      options:
+        - Binary Blackbox log (.bbl / .bfl)
+        - CLI diff all backup
+        - New Betaflight version support
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: expectation
+    attributes:
+      label: What goes wrong
+      description: Error message, wrong values, or a version the gate rejects.
+    validations:
+      required: true
+  - type: textarea
+    id: log-details
+    attributes:
+      label: Sanitized details (optional)
+      description: Header lines, field names, or a redacted excerpt. No GPS, craft IDs, or personal data.
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy confirmation
+      options:
+        - label: I removed GPS/home coordinates, craft IDs, pilot names, and keys from everything I share.
+          required: true
+        - label: I understand that unanonymized dumps must not be posted in a public issue.
+          required: true
