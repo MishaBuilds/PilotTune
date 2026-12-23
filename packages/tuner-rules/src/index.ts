@@ -3,7 +3,8 @@
  *
  * Versioned Betaflight firmware adapters, the same-session gate, the
  * hardware / Stick-First audits, the deterministic rule engine with hard
- * change-step clamps, and project JSON export/import validation.
+ * change-step clamps, the BF 4.5 <-> 2025.12/2026.12+ `diff all` migration
+ * wizard, and project JSON export/import validation.
  * Pure TypeScript: no DOM, no Node-only APIs, no runtime dependency on
  * other workspace packages.
  */
@@ -45,6 +46,8 @@ export {
 } from './cli-settings.js';
 export { buildHardwareAudit, EXPECTED_MOTOR_POLES, MOTOR_POLES_KEY } from './hardware-audit.js';
 export { normalizeMechanicalHealth, stickFirstHealthReport } from './health.js';
+export { diffAllFamily, diffAllVersionToken, migrateDiffAll } from './migration.js';
+export type { MigrationEntry, MigrationOptions, MigrationResult } from './migration.js';
 export {
   buildChangePlan,
   checkChangePlanInvariants,

@@ -15,6 +15,7 @@ v0.2 groundwork: experimental flight-controller access and local fleet history. 
 - `apps/web`: 2 kHz race demo with visible motor (~240 Hz) and frame (~350 Hz) peaks, filter/RPM overlays on the FFT panel, and a one-click Fleet Wear Compare demo (fresh vs worn bearing, +12–18 dB around 350 Hz).
 - `bb-parser`: relative `PILOTTUNE_REAL_LOGS` paths resolve from the invocation directory (`INIT_CWD`) or repo root.
 - `apps/web`: flight picker for multi-session `.bbl` files (per-flight duration, frames, sample rate, throttle/vbat/gyro where present) with a clean analysis reset on switch; selective CLI/rollback checkboxes with a paired-rule warning; human reason cards for every `ReasonCode`.
+- `tuner-rules` + `apps/web`: BF 4.5 → 2025.12 / 2026.12+ `diff all` migration wizard. Profile-aware D-term value move (`d_min`/`d` → `d`/`d_max`, keeping active D when Dynamic D is off), confirmed renames (`simplified_dmax_gain`, `dshot_idle_value`), removal of `debug_mode = GYRO_SCALED`, feedforward default-shift notes, and a commented CLI script with no automatic `save`.
 
 ### Verified
 
@@ -22,6 +23,7 @@ v0.2 groundwork: experimental flight-controller access and local fleet history. 
 - Four real BF 4.5.2 logs parse with zero terminal errors via `pnpm test:real`.
 - Browser smoke at desktop and 390 px mobile widths: one-click demos load, zero horizontal overflow, zero console errors, zero external requests; fleet sessions persist across reload, comparison reports a status, and delete works.
 - PR-13 smoke at 390x844 and 1280x800: both demos load, unchecking a recommendation changes the CLI and rollback blocks (and rechecking restores them), a two-flight `.bbl` switches flights with updated facts, and the new checkbox/selector `aria-label`s are present.
+- PR-15 smoke at 390x844 and 1280x800: the Migration demo renders all four tables, shows the `d_min = 0` active-D warning, enables `Copy migrated CLI` (clipboard fallback text when denied), and produces zero console errors, zero external requests, and zero horizontal overflow.
 
 ### Known limitations
 

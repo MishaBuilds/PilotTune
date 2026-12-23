@@ -79,6 +79,7 @@ Files never leave the device. No telemetry, no analytics, no remote fonts or CDN
 - Local JSON project export/import.
 - v0.2 alpha: local **fleet history** in IndexedDB (quads, saved sessions, FFT noise/wear comparison, delete and clear-all; JSON export/import compatible) with a graceful fallback when storage is unavailable.
 - v0.2 alpha: optional **experimental WebSerial** panel for MSP v1 metadata, `diff all` capture, `status`, guarded plan/rollback CLI apply, and a separate explicit `save`. Writes require a same-session backup confirmation. **Mock-tested only; untested on real FC hardware.** Manual file + clipboard remains the default path.
+- Built-in **migration wizard** for `diff all`: BF 4.5 → 2025.12 / 2026.12+ with profile-aware D-term value moves (never zeroes an active D), confirmed renames, and manual-review flags. It prints a commented CLI script; it never saves.
 
 Still out of scope: reading Betaflight Autotune/chirp data, audio test pack, LLM adapter, and `SharedArrayBuffer`.
 

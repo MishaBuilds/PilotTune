@@ -9,6 +9,7 @@ import FftPanel from './components/FftPanel.vue';
 import FleetPanel from './components/FleetPanel.vue';
 import HealthPanel from './components/HealthPanel.vue';
 import LogPanel from './components/LogPanel.vue';
+import MigrationPanel from './components/MigrationPanel.vue';
 import PilotMetricsPanel from './components/PilotMetricsPanel.vue';
 import PlanPanel from './components/PlanPanel.vue';
 import SameSessionCard from './components/SameSessionCard.vue';
@@ -130,6 +131,7 @@ function onImportFile(event: Event): void {
         <HealthPanel source="stick-first" />
       </template>
 
+      <MigrationPanel />
       <PlanPanel />
       <FleetPanel />
     </main>
