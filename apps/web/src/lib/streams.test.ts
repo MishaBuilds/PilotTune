@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildLogStreams,
   buildSessionStreams,
+  buildStickDeflection,
   collectStreamBuffers,
   resolveGyroFullScaleDps,
   resolveMotorScale,
@@ -199,5 +200,30 @@ describe('buildLogStreams', () => {
     // shared timeS + rc copy timeS + 4 rc + 3 setpoint + 1 gyro +
     // 1 throttle + 4 motors = 15.
     expect(buffers.length).toBe(15);
+  });
+});
+
+describe('buildStickDeflection', () => {
+  const timeUs = [0, 1000, 2000, 3000];
+  const rc = (throttle: number): Record<string, readonly number[]> => ({
+    'rcCommand[0]': [250, 250, 250, 250],
+    'rcCommand[1]': [250, 250, 250, 250],
+    'rcCommand[2]': [250, 250, 250, 250],
+    'rcCommand[3]': [throttle, throttle, throttle, throttle],
+  });
+
+  it('needs a verified rc scale; unverified rcCommand yields null', () => {
+    const verified = buildLogStreams([makeBatch(0, timeUs, rc(1500))], makeHeader(SYNTH_HEADERS));
+    const histogram = buildStickDeflection(verified);
+    expect(histogram).not.toBeNull();
+    expect(histogram?.zones.midPct).toBeCloseTo(100, 9);
+    const unverified = buildLogStreams([makeBatch(0, timeUs, rc(1500))], makeHeader(FOREIGN_HEADERS));
+    expect(buildStickDeflection(unverified)).toBeNull();
+  });
+
+  it('ignores rcCommand[3]: throttle is post-curve, not a stick deflection', () => {
+    const low = buildLogStreams([makeBatch(0, timeUs, rc(1000))], makeHeader(SYNTH_HEADERS));
+    const high = buildLogStreams([makeBatch(0, timeUs, rc(2000))], makeHeader(SYNTH_HEADERS));
+    expect(buildStickDeflection(low)).toEqual(buildStickDeflection(high));
   });
 });
