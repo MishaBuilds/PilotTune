@@ -57,6 +57,11 @@ function demoSynthFrameValues(state, iteration, dtUs, rxEvery, rnd) {
   });
   const tS = (iteration * dtUs) / 1e6;
   const throttle = values['rcCommand[3]'];
+  // Plausible pack sag for the power panel: 2.2 V across the throttle span
+  // plus a slow discharge, on a 4S-scale 16.80 V reference.
+  const sagRaw = Math.max(0, throttle - 1000) * 0.22;
+  const dischargeRaw = iteration * 0.0015;
+  values['vbatLatest'] = Math.round(1680 - sagRaw - dischargeRaw);
   const motorHz = MOTOR_HZ + (throttle - 1350) * 0.01;
   const motorAmp = 34 + Math.max(0, throttle - 1000) * 0.04;
   const frameAmp = 14;
@@ -268,6 +273,11 @@ set thr_expo = 25
 set thr_hover = 35
 set throttle_limit_type = OFF
 set throttle_limit_percent = 100
+set vbat_sag_compensation = 0
+set tpa_mode = D
+set tpa_rate = 65
+set tpa_breakpoint = 1350
+set thrust_linear = 0
 `;
 
 const WHOOP_BACKUP = `# diff all

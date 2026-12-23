@@ -17,9 +17,11 @@ import type {
 } from '@pilottune/bb-parser';
 import { measuredRateHz } from '@pilottune/dsp-engine';
 import type {
+  CurrentColumn,
   GyroStreamInput,
   MotorStreamInput,
   ThrottleColumn,
+  VbatColumn,
 } from '@pilottune/dsp-engine';
 import {
   buildBlackboxRcCommandStream,
@@ -170,6 +172,10 @@ export interface LogStreams {
   readonly motors: MotorStreamInput | null;
   /** Normalized 0..1 throttle column; null when the scale is unverified. */
   readonly throttle: ThrottleColumn | null;
+  /** Raw vbat column (centivolts); null when the log has none. */
+  readonly vbat: VbatColumn | null;
+  /** Raw current column; null when the log has none. */
+  readonly current: CurrentColumn | null;
   readonly rcScale: RcCommandScale | null;
 }
 
@@ -283,6 +289,30 @@ export function buildLogStreams(
     throttle = { timeS, throttle: normalized };
   }
 
+  // Raw power columns: exact first-known name, no unit guessing beyond the
+  // documented Betaflight centivolt/centiamp interface values.
+  let vbat: VbatColumn | null = null;
+  const vbatLatest = column('vbatLatest');
+  const vbatPlain = vbatLatest === null ? column('vbat') : null;
+  if (vbatLatest !== null) {
+    vbat = { timeS, raw: Float32Array.from(vbatLatest), source: 'vbatLatest' };
+  } else if (vbatPlain !== null) {
+    vbat = { timeS, raw: Float32Array.from(vbatPlain), source: 'vbat' };
+  }
+
+  let current: CurrentColumn | null = null;
+  const amperageLatest = column('amperageLatest');
+  const currentPlain = amperageLatest === null ? column('current') : null;
+  const amperagePlain =
+    amperageLatest === null && currentPlain === null ? column('amperage') : null;
+  if (amperageLatest !== null) {
+    current = { timeS, raw: Float32Array.from(amperageLatest), source: 'amperageLatest' };
+  } else if (currentPlain !== null) {
+    current = { timeS, raw: Float32Array.from(currentPlain), source: 'current' };
+  } else if (amperagePlain !== null) {
+    current = { timeS, raw: Float32Array.from(amperagePlain), source: 'amperage' };
+  }
+
   if (rc === null) {
     // Without rcCommand there is no RX timeline to analyze; a typed empty
     // stream keeps downstream code total without guessing values.
@@ -308,7 +338,7 @@ export function buildLogStreams(
     };
   }
 
-  return { timeS, rc, setpoint, gyro, motors, throttle, rcScale: scale };
+  return { timeS, rc, setpoint, gyro, motors, throttle, vbat, current, rcScale: scale };
 }
 
 /**
@@ -457,6 +487,8 @@ export function collectStreamBuffers(streams: LogStreams): ArrayBuffer[] {
     add(streams.gyro.unfilteredGyroDps);
   }
   if (streams.throttle !== null) add(streams.throttle.throttle);
+  if (streams.vbat !== null) add(streams.vbat.raw);
+  if (streams.current !== null) add(streams.current.raw);
   if (streams.motors !== null) {
     for (const motor of streams.motors.motors) add(motor);
   }

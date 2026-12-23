@@ -12,6 +12,7 @@ import LogPanel from './components/LogPanel.vue';
 import MigrationPanel from './components/MigrationPanel.vue';
 import PilotMetricsPanel from './components/PilotMetricsPanel.vue';
 import PlanPanel from './components/PlanPanel.vue';
+import PowerPanel from './components/PowerPanel.vue';
 import SameSessionCard from './components/SameSessionCard.vue';
 import StepResponsePanel from './components/StepResponsePanel.vue';
 import StickFirstPanel from './components/StickFirstPanel.vue';
@@ -100,6 +101,7 @@ function onImportFile(event: Event): void {
           <FftPanel />
           <StepResponsePanel />
           <CurvesPanel />
+          <PowerPanel />
           <PilotMetricsPanel source="full-loop" />
           <HealthPanel source="full-loop" />
           <label v-if="!cameraOpen" class="row">
@@ -126,6 +128,7 @@ function onImportFile(event: Event): void {
 
       <template v-else>
         <StickFirstPanel />
+        <PowerPanel />
         <CurvesPanel />
         <PilotMetricsPanel source="stick-first" />
         <HealthPanel source="stick-first" />

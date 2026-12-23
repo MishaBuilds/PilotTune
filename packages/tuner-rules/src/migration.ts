@@ -383,7 +383,13 @@ export function migrateDiffAll(text: string, options: MigrationOptions): Migrati
         entry(sectionLabel, key, rawValue, null, 'debug_mode = GYRO_SCALED was removed in 2025.12+.'),
       );
       manual.push(
-        entry(sectionLabel, key, rawValue, null, 'GYRO_SCALED no longer exists. Pick a supported debug mode or leave it off.'),
+        entry(
+          sectionLabel,
+          key,
+          rawValue,
+          null,
+          'GYRO_SCALED no longer exists. In 2025.12+ MULTI_GYRO_SCALED is the replacement; it is not substituted automatically, so review it manually.',
+        ),
       );
       out.push(`# REMOVED in 2025.12+: ${raw}`);
       continue;

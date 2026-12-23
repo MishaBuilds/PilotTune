@@ -3,6 +3,7 @@
  * both sides import this module so the shapes cannot drift.
  */
 import type {
+  CurrentColumn,
   DspReport,
   FlightSegment,
   GyroStreamInput,
@@ -11,8 +12,11 @@ import type {
   MotorPolesAudit,
   MotorStreamInput,
   ParseEvidence,
+  PowerCliValues,
+  PowerReport,
   SetpointStreamInput,
   ThrottleColumn,
+  VbatColumn,
 } from '@pilottune/dsp-engine';
 import type {
   BlackboxRcCommandStream,
@@ -38,6 +42,10 @@ export interface DspRunRequest {
   readonly gyro: GyroStreamInput | null;
   readonly setpoint: SetpointStreamInput | null;
   readonly throttle: ThrottleColumn | null;
+  readonly vbat: VbatColumn | null;
+  readonly current: CurrentColumn | null;
+  /** CLI values actually read from the backup; absent ones are null. */
+  readonly powerCli: PowerCliValues;
   readonly motors: MotorStreamInput | null;
   /** Full Loop rcCommand stream; enables pilot metrics in the worker. */
   readonly rc: BlackboxRcCommandStream | null;
@@ -54,6 +62,8 @@ export interface DspRecomputeRequest {
   readonly cameraAngle: CameraAnglePayload | null;
   /** Refreshed on profile change: MOTOR_POLES expectations depend on it. */
   readonly motorPoles: MotorPolesAudit;
+  /** Re-read on backup change so power hints never use stale CLI values. */
+  readonly powerCli: PowerCliValues;
 }
 
 export type DspWorkerRequest = DspRunRequest | DspRecomputeRequest;
@@ -65,6 +75,7 @@ export interface DspWorkerResponse {
   readonly metrics: PilotMetrics | null;
   readonly hints: readonly FlightSegment[];
   readonly hintsQuality: MetricQuality;
+  readonly power: PowerReport | null;
   /** Set when no streams were ever supplied (stick-first or pre-parse). */
   readonly emptyReason: 'NO_STREAMS' | null;
 }

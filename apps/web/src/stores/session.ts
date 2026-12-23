@@ -24,6 +24,8 @@ import type {
   MetricQuality,
   MotorPolesAudit,
   ParseEvidence,
+  PowerCliValues,
+  PowerReport,
 } from '@pilottune/dsp-engine';
 import {
   createGamepadCapture,
@@ -187,6 +189,7 @@ export const useSessionStore = defineStore('session', () => {
   const metrics = shallowRef<PilotMetrics | null>(null);
   const hints = shallowRef<readonly FlightSegment[]>([]);
   const hintsQuality = shallowRef<MetricQuality>({ status: 'ok', reasons: [] });
+  const powerReport = shallowRef<PowerReport | null>(null);
   const cameraAngleInput = ref('');
   let dspWorker: Worker | null = null;
   let streamsInWorker = false;
@@ -271,6 +274,31 @@ export const useSessionStore = defineStore('session', () => {
       motorPoles: audit.motorPoles === null ? null : audit.motorPoles.value,
       expectedMotorPoles: audit.expectedMotorPoles,
       motorPolesStatus: audit.motorPolesStatus,
+    };
+  });
+
+  /** CLI values for the power audit; absent keys stay null (0 stays 0). */
+  const powerCli = computed<PowerCliValues>(() => {
+    const empty: PowerCliValues = {
+      vbatSagCompensation: null,
+      tpaMode: null,
+      tpaRate: null,
+      tpaBreakpoint: null,
+      thrustLinear: null,
+      forceBatteryCellCount: null,
+    };
+    if (backup.value === null) return empty;
+    const settings = parseCliSettings(backup.value);
+    const numeric = (key: string): number | null =>
+      toNumericSetting(findCliSetting(settings, key))?.value ?? null;
+    const tpaMode = findCliSetting(settings, 'tpa_mode');
+    return {
+      vbatSagCompensation: numeric('vbat_sag_compensation'),
+      tpaMode: tpaMode === null ? null : tpaMode.rawValue,
+      tpaRate: numeric('tpa_rate'),
+      tpaBreakpoint: numeric('tpa_breakpoint'),
+      thrustLinear: numeric('thrust_linear'),
+      forceBatteryCellCount: numeric('force_battery_cell_count'),
     };
   });
 
@@ -391,6 +419,7 @@ export const useSessionStore = defineStore('session', () => {
     hintsQuality.value = { status: 'ok', reasons: [] };
     segments.value = [];
     hints.value = [];
+    powerReport.value = null;
     dspReports.value = [];
     health.value = null;
     metrics.value = null;
@@ -471,6 +500,7 @@ export const useSessionStore = defineStore('session', () => {
       metrics.value = message.metrics;
       hints.value = message.hints;
       hintsQuality.value = message.hintsQuality;
+      powerReport.value = message.power;
       analysisBusy.value = false;
       analysisDone.value = true;
       if (demoAutoPlan) {
@@ -515,6 +545,7 @@ export const useSessionStore = defineStore('session', () => {
     selectedSessionIndex.value = index;
     segments.value = [];
     hints.value = [];
+    powerReport.value = null;
     dspReports.value = [];
     health.value = null;
     metrics.value = null;
@@ -545,6 +576,9 @@ export const useSessionStore = defineStore('session', () => {
         gyro: current.gyro,
         setpoint: current.setpoint,
         throttle: current.throttle,
+        vbat: current.vbat,
+        current: current.current,
+        powerCli: powerCli.value,
         motors: current.motors,
         rc: current.rc,
         segments: segments.value,
@@ -561,6 +595,7 @@ export const useSessionStore = defineStore('session', () => {
       segments: segments.value,
       cameraAngle: resolvedCameraAngle.value,
       motorPoles: motorPolesAudit.value,
+      powerCli: powerCli.value,
     });
   }
 
@@ -1043,6 +1078,7 @@ export const useSessionStore = defineStore('session', () => {
     metrics,
     hints,
     hintsQuality,
+    powerReport,
     cameraAngleInput,
     cameraAngleFromBackup,
     segments,

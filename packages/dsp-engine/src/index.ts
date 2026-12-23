@@ -98,6 +98,29 @@ export type { MechanicalHealthInput } from './health.js';
 export { computeDspReport } from './dsp.js';
 export type { DspReportInput } from './dsp.js';
 
+export {
+  computePowerReport,
+  estimateCellCount,
+  rawVbatToVolts,
+  STANDARD_CELL_COUNTS,
+  VBAT_RAW_PER_VOLT,
+} from './power.js';
+export type {
+  CellCountSource,
+  CurrentColumn,
+  CurrentSource,
+  PowerAnalysisInput,
+  PowerBin,
+  PowerCliValues,
+  PowerHint,
+  PowerHintCode,
+  PowerReason,
+  PowerReport,
+  PowerStatus,
+  VbatColumn,
+  VbatSource,
+} from './power.js';
+
 export { makeQuality, uniqueReasons, worstStatus } from './quality.js';
 
 /** Package identity retained from the PR-0 scaffold. */

@@ -176,6 +176,28 @@ describe('buildLogStreams', () => {
     expect(Array.from(streams.setpoint?.rollDps ?? [])).toEqual([50, 55, 60, 65, 0]);
   });
 
+  it('exposes raw vbat and current columns, null when absent', () => {
+    expect(streams.vbat).toBeNull();
+    expect(streams.current).toBeNull();
+    const withPower = buildLogStreams(
+      [
+        makeBatch(0, [0, 500], {
+          'rcCommand[0]': [0, 0],
+          'rcCommand[1]': [0, 0],
+          'rcCommand[2]': [0, 0],
+          'rcCommand[3]': [1000, 2000],
+          vbatLatest: [1680, 1500],
+          amperageLatest: [120, 500],
+        }),
+      ],
+      makeHeader(SYNTH_HEADERS),
+    );
+    expect(withPower.vbat?.source).toBe('vbatLatest');
+    expect(Array.from(withPower.vbat?.raw ?? [])).toEqual([1680, 1500]);
+    expect(withPower.current?.source).toBe('amperageLatest');
+    expect(Array.from(withPower.current?.raw ?? [])).toEqual([120, 500]);
+  });
+
   it('builds a session view by packing its slice from offset zero', () => {
     const second = buildSessionStreams(synthBatches(), makeHeader(SYNTH_HEADERS), {
       index: 1,

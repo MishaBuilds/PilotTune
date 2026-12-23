@@ -112,7 +112,13 @@ describe('migration: confirmed renames, removals, defaults', () => {
     );
     expect(result.removed).toHaveLength(1);
     expect(result.needsManualReview.some((item) => item.key === 'debug_mode')).toBe(true);
+    expect(
+      result.needsManualReview.some(
+        (item) => item.key === 'debug_mode' && item.message.includes('MULTI_GYRO_SCALED'),
+      ),
+    ).toBe(true);
     expect(result.cliScript).toContain('# REMOVED in 2025.12+: set debug_mode = GYRO_SCALED');
+    expect(result.cliScript).not.toContain('set debug_mode = MULTI_GYRO_SCALED');
     expect(result.cliScript.split('\n').some((line) => line === 'set debug_mode = GYRO_SCALED')).toBe(false);
   });
 

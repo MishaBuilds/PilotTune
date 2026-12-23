@@ -12,6 +12,7 @@ import {
   computeDspReport,
   computeFullLoopHealth,
   computeManeuverHints,
+  computePowerReport,
   measuredRateHz,
 } from '@pilottune/dsp-engine';
 import type {
@@ -20,6 +21,8 @@ import type {
   MechanicalHealthReport,
   MotorPolesAudit,
   ParseEvidence,
+  PowerCliValues,
+  PowerReport,
 } from '@pilottune/dsp-engine';
 import { computePilotMetrics } from '@pilottune/stick-capture';
 import type {
@@ -40,6 +43,8 @@ interface StoredStreams {
   readonly gyro: DspRunRequest['gyro'];
   readonly setpoint: DspRunRequest['setpoint'];
   readonly throttle: DspRunRequest['throttle'];
+  readonly vbat: DspRunRequest['vbat'];
+  readonly current: DspRunRequest['current'];
   readonly motors: DspRunRequest['motors'];
   readonly rc: DspRunRequest['rc'];
   readonly motorPoles: MotorPolesAudit;
@@ -90,6 +95,7 @@ export function createDspWorkerHandler(
     segments: readonly FlightSegment[],
     cameraAngle: CameraAnglePayload | null,
     motorPoles: MotorPolesAudit,
+    powerCli: PowerCliValues,
   ): DspWorkerResponse => {
     if (stored === null) {
       return {
@@ -99,10 +105,11 @@ export function createDspWorkerHandler(
         metrics: null,
         hints: [],
         hintsQuality: { status: 'disabled', reasons: ['INPUT_STREAM_UNAVAILABLE'] },
+        power: null,
         emptyReason: 'NO_STREAMS',
       };
     }
-    const { gyro, setpoint, throttle, motors, rc, parse } = stored;
+    const { gyro, setpoint, throttle, vbat, current, motors, rc, parse } = stored;
     const reports: DspReport[] = DSP_GROUPS.map((group) =>
       computeDspReport({ group, gyro, setpoint, throttle, confirmedSegments: segments }),
     );
@@ -125,6 +132,12 @@ export function createDspWorkerHandler(
             cameraAngle: cameraInput(cameraAngle),
           });
     const hintResult = computeManeuverHints({ setpoint, throttle, existingSegments: segments });
+    const power: PowerReport = computePowerReport({
+      vbat,
+      throttle,
+      current,
+      cli: powerCli,
+    });
     return {
       type: 'result',
       reports,
@@ -132,6 +145,7 @@ export function createDspWorkerHandler(
       metrics,
       hints: hintResult.hints,
       hintsQuality: hintResult.quality,
+      power,
       emptyReason: null,
     };
   };
@@ -143,16 +157,22 @@ export function createDspWorkerHandler(
           gyro: message.gyro,
           setpoint: message.setpoint,
           throttle: message.throttle,
+          vbat: message.vbat,
+          current: message.current,
           motors: message.motors,
           rc: message.rc,
           motorPoles: message.motorPoles,
           parse: message.parse,
         };
-        postResponse(analyze(message.segments, message.cameraAngle, message.motorPoles));
+        postResponse(
+          analyze(message.segments, message.cameraAngle, message.motorPoles, message.powerCli),
+        );
         return;
       }
       const recompute = message as DspRecomputeRequest;
-      postResponse(analyze(recompute.segments, recompute.cameraAngle, recompute.motorPoles));
+      postResponse(
+        analyze(recompute.segments, recompute.cameraAngle, recompute.motorPoles, recompute.powerCli),
+      );
     },
   };
 }

@@ -49,6 +49,20 @@ export { normalizeMechanicalHealth, stickFirstHealthReport } from './health.js';
 export { diffAllFamily, diffAllVersionToken, migrateDiffAll } from './migration.js';
 export type { MigrationEntry, MigrationOptions, MigrationResult } from './migration.js';
 export {
+  buildWhoopPresetReference,
+  WHOOP_CHEMISTRY_PRESETS,
+  WHOOP_FRAME_PRESETS,
+} from './power-presets.js';
+export type {
+  WhoopBatteryChemistry,
+  WhoopChemistryPreset,
+  WhoopFrameClass,
+  WhoopFramePreset,
+  WhoopPresetChecklistItem,
+  WhoopPresetInput,
+  WhoopPresetReference,
+} from './power-presets.js';
+export {
   buildChangePlan,
   checkChangePlanInvariants,
 } from './plan.js';

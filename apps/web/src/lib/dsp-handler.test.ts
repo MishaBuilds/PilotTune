@@ -164,6 +164,20 @@ describe('dsp worker handler over a fake port', () => {
         yawDps: new Float32Array(n),
       },
       throttle: { timeS, throttle: Float32Array.from({ length: n }, () => 0.5) },
+      vbat: {
+        timeS,
+        raw: Float32Array.from({ length: n }, (_, i) => 1680 - i * 0.02),
+        source: 'vbatLatest',
+      },
+      current: null,
+      powerCli: {
+        vbatSagCompensation: 0,
+        tpaMode: 'D',
+        tpaRate: 65,
+        tpaBreakpoint: 1350,
+        thrustLinear: 0,
+        forceBatteryCellCount: null,
+      },
       motors: null,
       rc,
       segments,
@@ -206,6 +220,9 @@ describe('dsp worker handler over a fake port', () => {
     expect(result.metrics?.inputSource).toBe('blackbox-rc-command');
     expect(result.metrics?.cameraRollYaw?.cameraAngleDeg).toBe(30);
     expect(Array.isArray(result.hints)).toBe(true);
+    expect(result.power?.vbatSource).toBe('vbatLatest');
+    expect(result.power?.cellCount).toBe(4);
+    expect(result.power?.internalResistanceMilliOhm).toBeNull();
   });
 
   it('responds with NO_STREAMS before any run and reuses streams on recompute', () => {
@@ -216,6 +233,7 @@ describe('dsp worker handler over a fake port', () => {
       segments: [],
       cameraAngle: null,
       motorPoles: synthRun([]).motorPoles,
+      powerCli: synthRun([]).powerCli,
     });
     expect(responses[0]?.emptyReason).toBe('NO_STREAMS');
     expect(responses[0]?.reports).toHaveLength(0);
@@ -238,6 +256,7 @@ describe('dsp worker handler over a fake port', () => {
       ],
       cameraAngle: null,
       motorPoles: synthRun([]).motorPoles,
+      powerCli: synthRun([]).powerCli,
     });
     const splitS = responses[2]?.reports.find((report) => report.group === 'split-s');
     expect(splitS?.quality.status).not.toBe('disabled');

@@ -1012,3 +1012,58 @@ canvas {
 .curve-row {
   margin-bottom: 4px;
 }
+
+/* PR-16: power / battery-sag cards */
+.power-toggle {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.power-toggle .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.power-dot {
+  fill: var(--accent);
+  stroke: #0f141b;
+  stroke-width: 1;
+}
+
+.power-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.power-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0f141b;
+  min-width: 0;
+}
+
+.power-card dt {
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.power-card dd {
+  margin: 0;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.power-card small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
