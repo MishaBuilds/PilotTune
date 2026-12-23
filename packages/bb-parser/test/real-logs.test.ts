@@ -11,11 +11,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AutoDetectBlackboxParser } from '../src/index.js';
 import { collectEvents } from './helpers/log-text.js';
+import { resolveRealLogRoots } from './helpers/real-log-roots.js';
 
-const roots = (process.env.PILOTTUNE_REAL_LOGS ?? '')
-  .split(/[;,]/)
-  .map((root) => root.trim())
-  .filter((root) => root !== '');
+// Relative paths resolve from where pnpm was invoked, not the package chdir.
+const roots = resolveRealLogRoots(
+  process.env.PILOTTUNE_REAL_LOGS,
+  process.env.INIT_CWD ?? process.cwd(),
+);
 
 async function collectLogFiles(root: string): Promise<string[]> {
   const info = await stat(root);
