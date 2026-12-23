@@ -266,9 +266,16 @@ export class BinaryLogSession {
       else if (step.kind === 'tag2') out.push(...writeTag2_3S32(groupDeltas));
       else out.push(...writeTag8_4S16(groupDeltas));
     }
-    // Commit history for the accepted frame.
-    this.history.prev2 = this.history.prev1;
-    this.history.prev1 = [...values];
+    // Commit history for the accepted frame. Real Betaflight logs reset the
+    // predictor pair on an I intraframe and shift it on P frames (verified
+    // against blackbox_decode on real BF 4.5.2 logs).
+    if (type === 'I') {
+      this.history.prev1 = [...values];
+      this.history.prev2 = [...values];
+    } else {
+      this.history.prev2 = this.history.prev1;
+      this.history.prev1 = [...values];
+    }
     const timeIndex = this.fields.findIndex((f) => f.name === 'time');
     if (timeIndex !== -1) this.lastMainFrameTime = values[timeIndex];
     void encodings;

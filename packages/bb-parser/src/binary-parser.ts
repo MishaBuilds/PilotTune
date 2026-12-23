@@ -650,12 +650,16 @@ export class BinaryBlackboxParser implements IBlackboxParser {
           if (field === undefined) return 'reject';
           const pred = predictorValue(field, step.index, history, values, spec.motor0Index);
           const delta = readSingleDelta(step.encoding);
-          if (typeof delta === 'string') return delta === 'truncated' ? 'need-more' : 'reject';
+          if (typeof delta === 'string') {
+            return delta === 'truncated' ? 'need-more' : 'reject';
+          }
           values[step.index] = finalizeValue(pred, delta, field.signed);
           continue;
         }
         const deltas = readGroupDeltas(step);
-        if (typeof deltas === 'string') return deltas === 'truncated' ? 'need-more' : 'reject';
+        if (typeof deltas === 'string') {
+          return deltas === 'truncated' ? 'need-more' : 'reject';
+        }
         for (let k = 0; k < step.indexes.length; k++) {
           const index = step.indexes[k] ?? -1;
           const field = index >= 0 ? spec.fields[index] : undefined;
@@ -750,9 +754,16 @@ export class BinaryBlackboxParser implements IBlackboxParser {
     };
 
     /** Commit a validated main frame: history shift, columns, counters. */
-    const commitMainFrame = (frame: DecodedMainFrame): void => {
-      mainHistory.prev2 = mainHistory.prev1;
-      mainHistory.prev1 = frame.values;
+    const commitMainFrame = (frame: DecodedMainFrame, type: 'I' | 'P'): void => {
+      // An I intraframe resets the predictor pair to its own values (verified
+      // against blackbox_decode on real BF 4.5 logs); P frames shift it.
+      if (type === 'I') {
+        mainHistory.prev1 = frame.values;
+        mainHistory.prev2 = frame.values;
+      } else {
+        mainHistory.prev2 = mainHistory.prev1;
+        mainHistory.prev1 = frame.values;
+      }
       lastMainFrameTimeRaw = frame.rawTime;
       lastRawTimeU = frame.rawU;
       wrapBase = frame.wrapBase;
@@ -776,7 +787,7 @@ export class BinaryBlackboxParser implements IBlackboxParser {
     const decodeMainFrame = (type: 'I' | 'P'): FrameOutcome => {
       const result = tryDecodeMainFrame(type, mainHistory, lastRawTimeU, wrapBase);
       if (result.outcome !== 'ok' || result.frame === undefined) return result.outcome;
-      commitMainFrame(result.frame);
+      commitMainFrame(result.frame, type);
       return 'ok';
     };
 

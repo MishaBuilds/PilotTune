@@ -119,6 +119,12 @@ describe('ADR-007 binary decoder: committed spec-accurate fixtures', () => {
     const layout = modernFieldLayout();
     const order = layout.fields.map((field) => field.name);
     const plan = regeneratePlan(45261201, FRAME_COUNT);
+    // Absolute time must follow the plan too: an I frame resets the predictor
+    // pair, so a decoder that shifts it like a P frame drifts here.
+    const timeIndex = order.indexOf('time');
+    for (let i = 0; i < FRAME_COUNT; i++) {
+      expect(merged.timeUs[i]).toBe(plan[i]?.[timeIndex] ?? 0);
+    }
     // Exact per-column equality against the generator's own value plan.
     for (const name of order) {
       if (name === 'time') continue;
