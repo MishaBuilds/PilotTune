@@ -534,6 +534,15 @@ code,
   font-size: 0.88rem;
 }
 
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table input[type='number'] {
+  min-width: 0;
+  width: 5.5rem;
+}
+
 .table th,
 .table td {
   text-align: left;
@@ -723,6 +732,11 @@ canvas {
 }
 
 @media (max-width: 720px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
   .panel {
     padding: 16px;
   }
@@ -730,6 +744,7 @@ canvas {
   .table {
     display: block;
     overflow-x: auto;
+    max-width: 100%;
   }
 }
 

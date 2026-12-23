@@ -170,7 +170,8 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
           No confirmed segments yet. Analysis groups stay disabled until at least one segment is
           confirmed.
         </p>
-        <table v-if="visibleSegments.length > 0" class="table">
+        <div class="table-scroll">
+          <table v-if="visibleSegments.length > 0" class="table">
           <thead>
             <tr>
               <th scope="col">Kind</th>
@@ -184,6 +185,7 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
             <tr v-for="segment in visibleSegments" :key="segment.id">
               <td>
                 <select
+                  aria-label="Segment kind"
                   :value="segment.kind"
                   @change="store.editSegment(segment.id, { kind: ($event.target as HTMLSelectElement).value as ManeuverKind })"
                 >
@@ -192,6 +194,7 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
               </td>
               <td>
                 <input
+                  aria-label="Segment start (s)"
                   type="number"
                   step="0.1"
                   :value="segment.startS"
@@ -200,6 +203,7 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
               </td>
               <td>
                 <input
+                  aria-label="Segment end (s)"
                   type="number"
                   step="0.1"
                   :value="segment.endS"
@@ -217,7 +221,8 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
               </td>
             </tr>
           </tbody>
-        </table>
+          </table>
+        </div>
 
         <h3>Heuristic suggestions</h3>
         <p v-if="store.hints.length === 0" class="empty">
