@@ -6,8 +6,8 @@ Hard rules for every agent session. Read `docs/01-PRD.md`, `docs/02-ARCHITECTURE
 
 - Implement only the current PR slice from the roadmap. Do not pull work forward from PR-1…PR-5.
 - v0.1 is a browser-only, offline-capable app. No mandatory backend, account, telemetry, or LLM.
-- v0.1 accepts `.bbl` / `.bfl` import and clipboard CLI. Do not add WebSerial, FC writes, IndexedDB fleet history, audio test-pack conduction, LLM calls, or `SharedArrayBuffer`.
-- Keep `packages/fc-client` as a v0.2 stub. No v0.1 runtime path may import it.
+- v0.1 accepts `.bbl` / `.bfl` import and clipboard CLI. v0.2 alpha adds an optional experimental WebSerial panel and local IndexedDB fleet history; keep both optional. Do not add automatic FC writes, audio test-pack conduction, LLM calls, or `SharedArrayBuffer`.
+- `packages/fc-client` is the v0.2 WebSerial MSP/CLI boundary. Only the explicit optional panel in `apps/web` may import it; no v0.1 flow may depend on it. WebSerial is mock-tested only until real-FC validation closes `V-5`.
 - Do not write application business logic outside the owning package.
 
 ## Clean-room and licensing

@@ -5,6 +5,7 @@ import BackupPanel from './components/BackupPanel.vue';
 import DemoLauncher from './components/DemoLauncher.vue';
 import FcConnectPanel from './components/FcConnectPanel.vue';
 import FftPanel from './components/FftPanel.vue';
+import FleetPanel from './components/FleetPanel.vue';
 import HealthPanel from './components/HealthPanel.vue';
 import LogPanel from './components/LogPanel.vue';
 import PilotMetricsPanel from './components/PilotMetricsPanel.vue';
@@ -127,6 +128,7 @@ function onImportFile(event: Event): void {
       </template>
 
       <PlanPanel />
+      <FleetPanel />
     </main>
 
     <footer class="footer">

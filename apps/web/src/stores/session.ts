@@ -68,6 +68,7 @@ import {
   type Sha256Hex,
   type StickCaptureRecord,
   type StickFirstAudit,
+  type SessionRecordV1,
   type TuneMode,
 } from '@pilottune/tuner-rules';
 import { defineStore } from 'pinia';
@@ -838,17 +839,15 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   // ---------- project export / import ----------
-  /**
-   * Build the export bundle. The caller (a user-gesture handler) downloads
-   * it and shows the embedded privacy warning; the log bytes never enter
-   * the JSON.
-   */
-  function exportSession(): ProjectExport | null {
+  const APP_VERSION = '0.2.0-alpha';
+
+  /** One session record, shared by project export and the local garage. */
+  function assembleCurrentRecord(createdAt: string): SessionRecordV1 | null {
     if (backup.value === null && logInfo.value === null) return null;
-    const record = assembleSessionRecord({
+    return assembleSessionRecord({
       mode: mode.value,
       profile: profile.value,
-      createdAt: new Date().toISOString(),
+      createdAt,
       logReference:
         logInfo.value === null
           ? null
@@ -874,7 +873,23 @@ export const useSessionStore = defineStore('session', () => {
           : health.value,
       plan: plan.value,
     });
-    return buildProjectExport([record], '0.1.0', new Date().toISOString());
+  }
+
+  /** Current state as a SessionRecordV1 for the IndexedDB fleet history. */
+  function snapshotSessionRecord(): SessionRecordV1 | null {
+    return assembleCurrentRecord(new Date().toISOString());
+  }
+
+  /**
+   * Build the export bundle. The caller (a user-gesture handler) downloads
+   * it and shows the embedded privacy warning; the log bytes never enter
+   * the JSON.
+   */
+  function exportSession(): ProjectExport | null {
+    const createdAt = new Date().toISOString();
+    const record = assembleCurrentRecord(createdAt);
+    if (record === null) return null;
+    return buildProjectExport([record], APP_VERSION, createdAt);
   }
 
   async function importProjectFile(file: File): Promise<void> {
@@ -966,6 +981,7 @@ export const useSessionStore = defineStore('session', () => {
     loadRaceDemo,
     loadWhoopDemo,
     buildPlanNow,
+    snapshotSessionRecord,
     exportSession,
     importProjectFile,
   };

@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Accepted for PR-0 |
 | Date | 2026-12-22 |
-| Scope | v0.1 architecture, with explicit v0.2 / v0.3 extension points |
+| Scope | v0.1 architecture plus the v0.2 alpha additions (experimental WebSerial, local fleet history), with explicit v0.3 extension points |
 | Related ADRs | `docs/05-ADR/001` … `005` |
 
 ## 1. Architectural principles
@@ -46,7 +46,7 @@ flowchart LR
   UI -. "v0.3 optional: BYOK / Ollama" .-> LLM["LLM plugin"]
 ```
 
-v0.1 has no arrow from `apps/web` to `fc-client` at runtime. The optional LLM plugin and audio test-pack conductor are v0.3 and are not part of the v0.1 runtime graph.
+v0.1 has no arrow from `apps/web` to `fc-client` at runtime. v0.2 adds one optional arrow, used only from the explicit WebSerial panel. The optional LLM plugin and audio test-pack conductor are v0.3 and are not part of the v0.1 runtime graph.
 
 ## 3. Full Loop Mode data flow
 
@@ -86,15 +86,15 @@ The diagram is a conceptual flow. Every arrow into `Tuner rules` passes a comple
 | `packages/dsp-engine` | Welch FFT, step-response estimation, maneuver segmentation hints, DSP quality flags | File I/O, CLI parsing, firmware key mapping, tuning deltas | PR-2 |
 | `packages/stick-capture` | Gamepad/WebHID capture adapters, `RawStickStream`, RX plateau/update detection for `BlackboxRcCommandStream`, `CPR` / `CMV` / `MDI` / tremor / throttle curve / `Roll+Yaw` metrics | FC write, WebSerial, parser internals, tuner rules | PR-3 |
 | `packages/tuner-rules` | BF 4.5 / 2025.12 / 2026.12+ adapters, `diff all` audit, same-session gate, Mechanical Health policy, profile-weighted rules, conflict resolver, hard clamps, CLI and rollback generation | Raw parsing, signal processing, DOM APIs, automatic FC write | PR-4 |
-| `packages/fc-client` | v0.2 WebSerial boundary and profile 1–4 read/write interfaces | Any v0.1 runtime behavior | v0.2 |
-| `apps/web` | Vue 3 + Pinia UI, Worker lifecycle, file/clipboard I/O, playback timeline, report, copy actions, JSON export/import | Duplicated DSP, rule logic, parser state machines, hidden defaults | PR-5 |
+| `packages/fc-client` | v0.2 WebSerial boundary: MSP v1 metadata reads, CLI backup/status reads, guarded CLI apply/rollback and separate save, injectable transport | Any v0.1 runtime behavior, tuning policy, UI | PR-10 |
+| `apps/web` | Vue 3 + Pinia UI, Worker lifecycle, file/clipboard I/O, playback timeline, report, copy actions, JSON export/import, optional WebSerial panel, IndexedDB fleet history | Duplicated DSP, rule logic, parser state machines, hidden defaults | PR-5, PR-10, PR-11 |
 
 **Dependency direction**
 
 - `apps/web` is the only composition root. It depends on the workspace packages and adapts their outputs at the rule boundary.
 - `bb-parser`, `dsp-engine`, `stick-capture`, and `tuner-rules` have no runtime dependency on each other. They exchange plain contract DTOs defined in `docs/03-DATA-CONTRACTS.md`.
 - Type-only sharing is allowed when it does not create a runtime cycle; the preferred pattern is for the consumer package to declare the structural input DTO it needs.
-- `fc-client` is not imported by any v0.1 runtime module.
+- `fc-client` is imported only by the explicit, optional v0.2 WebSerial panel in `apps/web`; no v0.1 flow depends on it.
 - No package imports from `apps/web`.
 
 ## 5. Blackbox parser and streaming boundary
@@ -220,7 +220,7 @@ Gate precedence is strict:
 ## 8. State, persistence, and export
 
 - v0.1 keeps the active project in memory in Pinia and persists only through explicit JSON file export/import.
-- No IndexedDB fleet history in v0.1. IndexedDB is a v0.2 concern.
+- v0.2 adds a thin IndexedDB repository in `apps/web` (`fleet-db.ts`, schema v1: `quads`, `sessions` with a `by-quad` index). It stores the same `SessionRecordV1` shape as project JSON plus a compact FFT snapshot. When IndexedDB is unavailable or blocked, it resolves to null and the JSON path remains.
 - `PilotTuneProjectV1` stores schema version, export metadata, session settings, raw `diff all`, Stick-First audit/capture/questionnaire records, segments, computed summaries, and plans.
 - Raw `.bbl` / `.bfl` buffers are not embedded in project JSON. Store file name, byte length, and SHA-256; the user re-imports the log to replay it. This keeps exports small and avoids duplicating sensitive flight data. Stick capture is stored as JSON-safe number arrays (`StickCaptureRecord`), not typed arrays.
 - JSON import validates `schemaVersion` and all required fields before replacing state. Unknown newer versions are rejected with a clear error.
@@ -256,9 +256,9 @@ Gate precedence is strict:
 
 | Version | Extension | Boundary |
 | --- | --- | --- |
-| v0.2 | WebSerial reading / writing profiles 1–4 | `fc-client` behind a transport interface, invoked only by explicit user action |
+| v0.2 | WebSerial MSP v1 metadata and guarded CLI | `fc-client` behind a transport interface, invoked only by explicit user action. Implemented experimentally; **mock-tested only, no real-FC validation**. |
 | v0.2 | Chirp / Autotune 2026.12 data | New reader in `bb-parser` / `tuner-rules` after `[VERIFY] V-1`, `V-2` |
-| v0.2 | Fleet history | IndexedDB repository in `apps/web`, same `SessionRecordV1` shape |
+| v0.2 | Fleet history | IndexedDB repository in `apps/web`, same `SessionRecordV1` shape. Implemented in `0.2.0-alpha`. |
 | v0.2+ | `SharedArrayBuffer` | Optional optimization only if static hosting gains COOP/COEP; never required |
 | v0.3 | Optional LLM adapter (BYOK / Ollama) | Optional plugin boundary; core results and CLI must work without it |
 | v0.3 | Audio test-pack conductor | Separate UI/module; no coupling to v0.1 parser or gates |

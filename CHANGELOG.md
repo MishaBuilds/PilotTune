@@ -2,6 +2,30 @@
 
 All notable changes to PilotTune. Format follows [Keep a Changelog](https://keepachangelog.com/), versions use [Semantic Versioning](https://semver.org/).
 
+## [0.2.0-alpha] - Unreleased
+
+v0.2 groundwork: experimental flight-controller access and local fleet history. The manual file + clipboard path stays the default.
+
+### Added
+
+- `fc-client`: clean-room MSP v1 framing (`$M<` / `$M>` with XOR checksum), WebSerial transport behind an injectable `SerialTransport`, feature detection, and stable error codes (`UNSUPPORTED`, `PERMISSION_DENIED`, `DISCONNECTED`, `TIMEOUT`, `PROTOCOL_ERROR`, `BACKUP_REQUIRED`, `WRITE_FAILED`).
+- `fc-client`: CLI reads (`diff all` with SHA-256, `status` with flash size) and guarded writes. A write needs `backupConfirmed: true` plus a `diff all` captured on the same connection. A batch stops at the first CLI error, never sends `save`, and `save` is a separate explicit step that is never retried.
+- `apps/web`: optional "Connect FC (WebSerial)" panel with an `experimental / untested on real FC` badge, automatic backup capture into the existing `diff all` parser, plan/rollback apply, and a separate save.
+- `apps/web`: local IndexedDB fleet history (schema v1): quads, stored `SessionRecordV1` sessions, compact FFT snapshots, wear/noise comparison with a named 6 dB threshold, delete, clear-all, and JSON export/import compatibility. Falls back cleanly when IndexedDB is blocked.
+- `bb-parser`: relative `PILOTTUNE_REAL_LOGS` paths resolve from the invocation directory (`INIT_CWD`) or repo root.
+
+### Verified
+
+- Mock transport tests: metadata happy path, checksum error, partial chunks, timeout, disconnect, write refusal without a confirmed same-session backup, partial batch error without `save`, rollback, and no save retry.
+- Four real BF 4.5.2 logs parse with zero terminal errors via `pnpm test:real`.
+- Browser smoke at desktop and 390 px mobile widths: one-click demos load, zero horizontal overflow, zero console errors, zero external requests; fleet sessions persist across reload, comparison reports a status, and delete works.
+
+### Known limitations
+
+- **WebSerial is mock-tested only.** It has not run on a physical flight controller. MSP command IDs and CLI prompt behavior remain `[VERIFY]` on real hardware (`V-5` open).
+- Wear comparison needs FFT-bearing sessions. The bundled demos have FFT disabled by their sample rate, so their comparison honestly reports `insufficient`.
+- No real BF 2025.12 / 2026.12+ or TinyWhoop logs are available yet.
+
 ## [0.1.0-alpha] - 2026-12-23
 
 First public alpha. Local-first, browser-only, no backend, account, telemetry, or LLM.

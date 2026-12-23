@@ -1,4 +1,4 @@
-# PilotTune — Product Requirements Document (v0.1)
+# PilotTune — Product Requirements Document (v0.1 baseline, v0.2 alpha additions)
 
 | Field | Value |
 | --- | --- |
@@ -7,7 +7,7 @@
 | Product | `PilotTune` |
 | License | `Apache-2.0` |
 | Docs and code language | English |
-| Target release | v0.1 (implemented through PR-7; PR-8 verifies on real logs and devices) |
+| Target release | v0.1 (`0.1.0-alpha` released), v0.2 (`0.2.0-alpha` in progress: PR-9…PR-11) |
 
 ## 1. Product summary
 
@@ -40,9 +40,9 @@ FPV pilots often tune by copying rate and PID presets that were built for anothe
 
 - No flight-controller firmware, custom Betaflight fork, or replacement for Betaflight Configurator.
 - No mandatory server-side processing, cloud sync, or user accounts.
-- No WebSerial connection, FC profile read, or FC write. This includes profiles 1–4.
+- No WebSerial connection, FC profile read, or FC write in v0.1. v0.2 adds an **experimental** WebSerial MSP/CLI panel; it is mock-tested only and untested on real FC hardware.
 - No reimplementation of Betaflight Autotune or chirp analysis. Autotune phase margins (50°, 60°, 72.5°) and `chirp_repeat` remain Betaflight features.
-- No fleet history database in IndexedDB. v0.1 uses local JSON export/import only.
+- No fleet history database in IndexedDB in v0.1 (local JSON only). v0.2 adds a local IndexedDB fleet history.
 - No audio test-pack conductor and no LLM adapter.
 - No automatic adjustment or overwrite of pilot-confirmed maneuver labels.
 - No claim of replacing a test flight. Every change still follows apply → test → re-log.
@@ -66,14 +66,15 @@ Profile identity is stored with each session. Rule weights are profile-specific;
 - Paste or import clipboard CLI settings. No WebSerial in v0.1.
 - Optionally capture stick input from a Gamepad or WebHID device for Stick-First Mode.
 - Export / import a local JSON project file.
+- v0.2 alpha only: optional experimental WebSerial MSP/CLI panel (explicit user action) and local IndexedDB fleet history with JSON export/import compatibility.
 
 ### Deferred items
 
 | Item | Target | Reason and boundary |
 | --- | --- | --- |
-| WebSerial and `fc-client` writing profiles 1–4 | v0.2 | v0.2 `fc-client` reads and writes FC profiles. v0.1 has no FC write path. |
+| WebSerial and `fc-client` writing profiles 1–4 | v0.2 (experimental in `0.2.0-alpha`) | `fc-client` implements MSP v1 metadata reads and guarded CLI apply/rollback/save. Mock-tested only: no real-FC validation yet. v0.1 has no FC write path. |
 | Reading chirp / Autotune 2026.12 data | v0.2+ | Do not duplicate Betaflight Autotune (50° / 60° / 72.5° phase margin, `chirp_repeat`). Exact CLI names and chirp segment format remain `[VERIFY]`. |
-| Fleet history in IndexedDB | v0.2 | v0.1 supports local JSON export/import only. |
+| Fleet history in IndexedDB | v0.2 (implemented in `0.2.0-alpha`) | Local garage of quads and sessions plus FFT wear comparison; JSON export/import stays compatible. |
 | Optional LLM adapter (BYOK / Ollama) | v0.3 | Optional only; never needed for parsing, analysis, or tuning. |
 | Audio test-pack conductor | v0.3 | Deferred with the optional LLM work. |
 | `SharedArrayBuffer` | Optional v0.2+ | Not in v0.1, so static hosting does not need COOP/COEP headers. |
@@ -164,7 +165,7 @@ Profile identity is stored with each session. Rule weights are profile-specific;
 
 ### FR-8 Persistence, privacy, and UI
 
-- v0.1 stores work locally and supports JSON export/import. No IndexedDB fleet history.
+- v0.1 stores work locally and supports JSON export/import. v0.2 adds a local IndexedDB fleet history that stores the same `SessionRecordV1` shape, so garage data still exports and imports as project JSON.
 - No network calls are required at runtime. No remote fonts, CDNs, analytics, or third-party scripts.
 - Clipboard copy occurs only from a user gesture. No automatic FC write.
 - UI is responsive, keyboard-accessible, and usable at mobile and desktop widths.
@@ -262,6 +263,8 @@ These items are not settled facts. They must be resolved with cited evidence and
 
 **Status at `0.1.0-alpha` (2026-12-23):** all eight items remain open. `V-3` has real-log evidence for BF 4.5.2 (four logs parse with zero issues via `pnpm test:real`; an I-frame predictor-reset bug was fixed, see ADR-007) but still needs real 2025.12 / 2026.12+ and TinyWhoop logs. `V-8` now has a numeric cross-check on those same four logs: every row `blackbox_decode` decoded matched PilotTune exactly for `loopIteration`, `time`, `rcCommand[0..3]`, `setpoint[0..3]`, `gyroADC[0..2]` (raw and scaled), `motor[0..3]`, `vbatLatest`, and `debug[0..7]`; the check found and fixed a `NEG_14BIT` decode bug (ADR-007). Scale provenance stays open because `gyro_scale` was `0x3f800000` (1.0) in every log, and the `rcCommand`/motor adapter mappings are still unverified. `V-6` was checked on 2026-12-23: GitHub repository search returns 0 repositories named `PilotTune`, the npm registry has no `pilottune` package (404), and `<owner>/PilotTune` was free. `V-5` and `V-7` wait for real hardware logs or devices. `V-1`, `V-2`, and `V-4` are v0.2+ items.
 
+**Status at `0.2.0-alpha`:** the WebSerial MSP/CLI client in `packages/fc-client` is verified on mock transports only (checksum, partial chunks, timeout, disconnect, guarded writes, rollback). It has **not** run on a physical flight controller, so `V-5` stays open. Local fleet history (IndexedDB) is browser-checked for persistence across reload, comparison status, and delete at desktop and mobile widths.
+
 ## 12. Roadmap
 
 | PR | Scope | Exit condition |
@@ -275,6 +278,9 @@ These items are not settled facts. They must be resolved with cited evidence and
 | PR-6 | `bb-parser`: real binary `.bbl`/`.bfl` decoder, auto-detect, binary synthetic fixtures, opt-in real-log test | Binary fixtures round-trip exactly; damage, truncation, wrap, and encodings tested; `V-3` opt-in run documented |
 | PR-7 | `stick-capture` + `apps/web`: WebHID adapter behind the existing seam, honest poll vs unique-update rates, one-click Full Loop and Stick-First demos, chart/UI polish, subpath-ready PWA shell | WebHID branches pass on mocks; a fast poll loop never inflates the device update rate; both demos run in the browser with no external requests |
 | PR-8 | Release hardening and real-device verification | `V-3` closed by real logs supplied via `PILOTTUNE_REAL_LOGS`; `V-5` closed by a real Gamepad/WebHID app; final acceptance checklist passes |
+| PR-9 | v0.1 polish, GitHub Release `v0.1.0-alpha`, announcement drafts | Relative `PILOTTUNE_REAL_LOGS` works from the invocation directory; release and drafts published |
+| PR-10 | `packages/fc-client`: WebSerial MSP v1 + guarded CLI for v0.2 | Mock transport tests cover metadata, checksum, partial chunks, timeout, disconnect, write refusal, partial batch without save, rollback |
+| PR-11 | `apps/web`: local IndexedDB fleet history and wear comparison | Browser smoke proves persistence across reload, comparison status, delete, and mobile/desktop layout |
 
 PR-7 and the PR-8 release hygiene (Pages deploy, templates, changelog, Node 24) are implemented. Real BF 4.5.2 logs now parse with zero issues and match `blackbox_decode` field by field (`V-3`/`V-8` evidence, local-only), but real 2025.12 / 2026.12+ and TinyWhoop logs are still missing, and `V-5` still waits for a real app/device measurement. Synthetic fixtures prove encoder/decoder agreement; the 4.5.2 cross-check adds hardware equality for that family only.
 
@@ -287,4 +293,4 @@ PR-7 and the PR-8 release hygiene (Pages deploy, templates, changelog, Node 24) 
 | Large logs freeze the page | Worker streaming, chunked parser, backpressure, transferable buffers, performance tests |
 | Accidental copyleft contamination | Clean-room policy, `check:gpl` CI, no copy-paste from Betaflight or WTRateFinder |
 | Metric misinterpretation | Transparent definitions, confidence/quality flags, `[VERIFY]` for the camera transform, no guarantee language |
-| Browser API limits (Gamepad/WebHID/WebSerial) | Measure real rate, explicit degraded states, defer WebSerial/FC integration to v0.2 |
+| Browser API limits (Gamepad/WebHID/WebSerial) | Measure real rate, explicit degraded states; WebSerial stays experimental and mock-tested until real-FC validation |

@@ -2,7 +2,7 @@
 
 Local-first Betaflight tuning workbench for FPV pilots. PilotTune reads a `diff all` backup, Blackbox logs (`.bbl` / `.bfl`), and stick input to produce explainable tuning steps with a copyable CLI block and rollback block. Everything runs in your browser — no backend, no account, no upload.
 
-> **Status: v0.1.0-alpha.** Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. There is no FC write path: you paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures; real hardware validation is still pending (`V-3`, `V-5`, `V-7`, `V-8`).
+> **Status: `v0.1.0-alpha` released; `v0.2.0-alpha` in progress (PR-9…PR-11).** Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. v0.2 adds an **experimental** WebSerial MSP/CLI panel (mock-tested only, never validated on a real FC) and a local IndexedDB fleet history with FFT wear comparison. The default FC path is still manual: paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures and four real BF 4.5.2 logs; real hardware validation is still pending (`V-3`, `V-5`, `V-7`, `V-8`).
 
 ## Trying it instantly
 
@@ -42,6 +42,13 @@ Real-log testing is opt-in and skips cleanly without the variable:
 
 ```sh
 PILOTTUNE_REAL_LOGS=/path/to/your/logs pnpm test:real
+PILOTTUNE_REAL_LOGS=fixtures/local pnpm test:real
+```
+
+Relative paths resolve from where you invoked pnpm (`INIT_CWD`, normally the repository root), not from the package directory. Absolute paths work unchanged, and `;` / `,` separates multiple roots. On PowerShell:
+
+```powershell
+$env:PILOTTUNE_REAL_LOGS="fixtures/local"; pnpm test:real
 ```
 
 Never commit real logs. `fixtures/local/` is gitignored for local copies.
@@ -64,14 +71,16 @@ Files never leave the device. No telemetry, no analytics, no remote fonts or CDN
 - **Version-aware.** Betaflight 4.5, 2025.12, and 2026.12+ use different PID units and D-term CLI names. PilotTune gates the firmware version before mapping any key.
 - **Safe by construction.** Same-session backup checks, mechanical health gating, manual maneuver labels, and hard change-step clamps prevent blind tuning.
 
-## v0.1 scope
+## Current scope
 
-- Import `.bbl` / `.bfl` Blackbox logs and `diff all` CLI backups, plus clipboard CLI input. No WebSerial.
+- Import `.bbl` / `.bfl` Blackbox logs and `diff all` CLI backups, plus clipboard CLI input.
 - **Full Loop Mode** for 5-inch builds and TinyWhoops with Blackbox: backup gate, streaming log parse, manual labels for 8 maneuvers (`Hover`, `Slow throttle sweeps`, `Snap rolls`, `Snap flips`, `Yaw spins`, `Punch-outs`, `Split-S`, `Land`), FFT and step response, pilot metrics, mechanical health check, and a gated CLI plan.
 - **Stick-First / No-Blackbox Mode** for 1S TinyWhoops without dataflash: `diff all` audit, Gamepad/WebHID stick capture, flight symptom questionnaire, and safe deltas.
 - Local JSON project export/import.
+- v0.2 alpha: local **fleet history** in IndexedDB (quads, saved sessions, FFT noise/wear comparison, delete and clear-all; JSON export/import compatible) with a graceful fallback when storage is unavailable.
+- v0.2 alpha: optional **experimental WebSerial** panel for MSP v1 metadata, `diff all` capture, `status`, guarded plan/rollback CLI apply, and a separate explicit `save`. Writes require a same-session backup confirmation. **Mock-tested only; untested on real FC hardware.** Manual file + clipboard remains the default path.
 
-Out of scope for v0.1: WebSerial and profile writes (v0.2), reading Betaflight Autotune/chirp data (v0.2+), fleet history in IndexedDB (v0.2), audio test pack and LLM adapter (v0.3), and `SharedArrayBuffer`.
+Still out of scope: reading Betaflight Autotune/chirp data, audio test pack, LLM adapter, and `SharedArrayBuffer`.
 
 ## Repository layout
 
@@ -81,7 +90,7 @@ packages/bb-parser       Streaming Blackbox parser and version gate (PR-1)
 packages/dsp-engine      FFT, step response, segmentation hints (PR-2)
 packages/stick-capture   Gamepad/WebHID capture and pilot metrics (PR-3)
 packages/tuner-rules     Firmware adapters, gates, rules, clamps, CLI output (PR-4)
-packages/fc-client       Deferred v0.2 WebSerial boundary stub
+packages/fc-client       v0.2 WebSerial MSP v1 / guarded CLI client (mock-tested)
 fixtures/                Synthetic test data policy and future fixtures
 docs/                    PRD, architecture, data contracts, algorithms, ADRs, test policy
 scripts/                 Repository checks
@@ -113,6 +122,9 @@ Open research items are tracked as `[VERIFY]` in the PRD and related documents. 
 | PR-6 | `bb-parser`: binary Blackbox decoder, auto-detect, binary fixtures, opt-in real-log test |
 | PR-7 | `stick-capture` + `apps/web`: WebHID adapter, honest poll/update rates, one-click demos, UI polish, subpath PWA |
 | PR-8 | Release hardening: real-log verification (`V-3`, `PILOTTUNE_REAL_LOGS`) and real-device verification (`V-5`) |
+| PR-9 | v0.1 polish, `v0.1.0-alpha` GitHub Release, announcement drafts |
+| PR-10 | `fc-client`: experimental WebSerial MSP v1 + guarded CLI, mock tests, optional web panel |
+| PR-11 | `apps/web`: IndexedDB fleet history and FFT wear comparison |
 
 ## License and clean-room policy
 
