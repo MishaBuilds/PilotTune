@@ -46,6 +46,14 @@ const rates = computed<SharedRates | null>(() => {
 
 const health = computed<SharedHealth>(() => store.health?.status ?? 'none');
 
+const activePlan = computed(() => {
+  const plan = store.plan;
+  if (plan === null) return null;
+  if (plan.mode !== store.mode || plan.profile !== store.profile) return null;
+  if (!store.planGate.ok) return null;
+  return plan;
+});
+
 const config = computed<SharedConfigV1>(() => {
   if (appStore.shareConfig !== null) return appStore.shareConfig;
   const craftName = store.backup?.identity.craftName ?? store.profile;
@@ -57,7 +65,7 @@ const config = computed<SharedConfigV1>(() => {
     cameraAngleDeg: store.resolvedCameraAngle?.deg ?? null,
     rates: rates.value,
     health: health.value,
-    deltas: (store.plan?.deltas ?? []).slice(0, 8).map((delta) => ({
+    deltas: (activePlan.value?.deltas ?? []).slice(0, 8).map((delta) => ({
       key: delta.key,
       oldValue: String(delta.oldValue),
       newValue: String(delta.newValue),
@@ -71,11 +79,28 @@ function redraw(): void {
   renderConfigCard(canvas, config.value);
 }
 
-watch(config, redraw, { deep: true });
+watch(
+  config,
+  () => {
+    copyNote.value = null;
+    shareLink.value = null;
+    redraw();
+  },
+  { deep: true },
+);
 onMounted(redraw);
 
 async function copyShareLink(): Promise<void> {
-  const link = buildShareUrl(config.value, window.location.href);
+  let link: string;
+  try {
+    link = buildShareUrl(config.value, window.location.href);
+  } catch (error) {
+    copyNote.value = t('share.invalid', {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    shareLink.value = null;
+    return;
+  }
   const outcome = await copyText(link);
   if (outcome === 'copied') {
     copyNote.value = t('share.copied');
@@ -84,6 +109,11 @@ async function copyShareLink(): Promise<void> {
     copyNote.value = t('share.fallback');
     shareLink.value = link;
   }
+}
+
+function selectInput(event: Event): void {
+  const target = event.target;
+  if (target instanceof HTMLInputElement) target.select();
 }
 
 function downloadPng(): void {
@@ -134,7 +164,7 @@ function downloadPng(): void {
       <p v-if="copyNote !== null" class="empty" role="status">{{ copyNote }}</p>
       <label v-if="shareLink !== null" class="field">
         <span>{{ t('share.linkAria') }}</span>
-        <input :value="shareLink" readonly @focus="($event.target as HTMLInputElement).select()" />
+        <input :value="shareLink" readonly @focus="selectInput" />
       </label>
       <p class="chart-caption">{{ t('share.noRaw') }}</p>
     </div>

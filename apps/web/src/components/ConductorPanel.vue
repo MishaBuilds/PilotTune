@@ -148,6 +148,31 @@ function run(action: () => void): void {
   syncState();
 }
 
+async function enableSoundForGesture(engine: ConductorSound): Promise<void> {
+  // A headless or output-less browser may never resolve resume(); never block Start.
+  await Promise.race([
+    engine.enable(),
+    new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 250);
+    }),
+  ]);
+}
+
+async function beginRestart(): Promise<void> {
+  if (conductor.status === 'idle') return;
+  const engine = ensureSound();
+  await enableSoundForGesture(engine);
+  if (keepScreenOn.value) {
+    const held = await engine.requestWakeLock();
+    if (!held) {
+      keepScreenOn.value = false;
+      wakeNotice.value = t('conductor.wakeRefused');
+    }
+  }
+  sound?.cancelSpeech();
+  run(() => conductor.restart());
+}
+
 async function onPrimary(): Promise<void> {
   if (conductor.status === 'running') {
     onPause();
@@ -158,17 +183,11 @@ async function onPrimary(): Promise<void> {
     return;
   }
   if (conductor.status === 'finished') {
-    onRestart();
+    await beginRestart();
     return;
   }
   const engine = ensureSound();
-  // A headless or output-less browser may never resolve resume(); never block Start.
-  await Promise.race([
-    engine.enable(),
-    new Promise<void>((resolve) => {
-      window.setTimeout(resolve, 250);
-    }),
-  ]);
+  await enableSoundForGesture(engine);
   if (keepScreenOn.value) {
     const held = await engine.requestWakeLock();
     if (!held) {
@@ -200,9 +219,7 @@ function onStop(): void {
 }
 
 function onRestart(): void {
-  sound?.cancelSpeech();
-  run(() => conductor.restart());
-  if (keepScreenOn.value) void ensureSound().requestWakeLock();
+  void beginRestart();
 }
 
 function onPresetChange(event: Event): void {
@@ -388,6 +405,7 @@ onBeforeUnmount(() => {
         type="button"
         class="btn btn-quiet"
         :aria-label="t('conductor.restartAria')"
+        :disabled="state.status === 'idle'"
         @click="onRestart"
       >
         {{ t('conductor.restart') }}

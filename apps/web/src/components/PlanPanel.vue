@@ -5,7 +5,7 @@ import { cliBlockText, rollbackBlockText } from '../lib/cli-text';
 import { copyText, isClipboardAvailable } from '../lib/clipboard';
 import { dependentWarnings } from '../lib/plan-selection';
 import { reasonCard } from '../lib/reason-codes';
-import { useI18n } from '../lib/i18n';
+import { useI18n, type MessageKey } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
@@ -15,18 +15,31 @@ const copyState = ref<'idle' | 'copied' | 'fallback'>('idle');
 const clipboardReady = isClipboardAvailable();
 const selectedKeys = ref<ReadonlySet<string>>(new Set());
 
+/** A plan only applies to the mode/profile that produced it and an open gate. */
+const activePlan = computed(() => {
+  const plan = store.plan;
+  if (plan === null) return null;
+  if (plan.mode !== store.mode || plan.profile !== store.profile) return null;
+  if (!store.planGate.ok) return null;
+  return plan;
+});
+
 // A new plan starts with every allowed recommendation selected. Watch the
 // object, not the id: the id is deterministic per mode + backup, so a rebuild
 // with the same backup can change delta values under the same id.
 watch(
-  () => store.plan,
+  () => activePlan.value,
   () => {
-    selectedKeys.value = new Set(store.plan?.deltas.map((delta) => delta.key) ?? []);
+    selectedKeys.value = new Set(activePlan.value?.deltas.map((delta) => delta.key) ?? []);
   },
   { immediate: true },
 );
 
-const deltas = computed<readonly SettingDelta[]>(() => store.plan?.deltas ?? []);
+watch([selectedKeys, activePlan], () => {
+  copyState.value = 'idle';
+});
+
+const deltas = computed<readonly SettingDelta[]>(() => activePlan.value?.deltas ?? []);
 const selectedCount = computed(
   () => deltas.value.filter((delta) => selectedKeys.value.has(delta.key)).length,
 );
@@ -35,13 +48,13 @@ const allSelected = computed(
 );
 
 const cliText = computed(() =>
-  store.plan !== null ? cliBlockText(store.plan, selectedKeys.value) : '',
+  activePlan.value !== null ? cliBlockText(activePlan.value, selectedKeys.value) : '',
 );
 const rollbackText = computed(() =>
-  store.plan !== null ? rollbackBlockText(store.plan, selectedKeys.value) : '',
+  activePlan.value !== null ? rollbackBlockText(activePlan.value, selectedKeys.value) : '',
 );
 const conflictWarnings = computed(() =>
-  store.plan !== null ? dependentWarnings(store.plan.deltas, selectedKeys.value) : [],
+  activePlan.value !== null ? dependentWarnings(activePlan.value.deltas, selectedKeys.value) : [],
 );
 // Never copy a CLI block that would drop a paired safety reset.
 const canCopyCli = computed(() => cliText.value !== '' && conflictWarnings.value.length === 0);
@@ -73,8 +86,30 @@ function riskBadge(risk: RiskLevel): string {
   return risk === 'high' ? 'danger' : risk === 'medium' ? 'warn' : 'ok';
 }
 
+function riskLabel(risk: RiskLevel): string {
+  return t(`risk.${risk}` as MessageKey);
+}
+
+function gateReasonText(reason: string | null): string {
+  if (reason === null) return '';
+  if (reason.startsWith('Firmware version rejected')) return t('plan.gateFirmware');
+  if (reason === 'No gated diff all backup loaded.') return t('plan.gateBackup');
+  if (reason === 'No Blackbox log parsed yet.') return t('plan.gateLog');
+  const status = /^Same-session gate status: (.+)\.$/.exec(reason);
+  if (status !== null) return t('plan.gateSameSession', { status: status[1] ?? '' });
+  if (reason === 'No Stick-First audit yet.') return t('plan.gateAudit');
+  if (reason === 'No stick capture recorded.') return t('plan.gateCapture');
+  if (reason.startsWith('Capture is shorter than')) return t('plan.gateCaptureShort');
+  if (reason === 'Flight symptom questionnaire is not saved.') return t('plan.gateQuestionnaire');
+  return reason;
+}
+
+function blockerText(code: string, message: string): string {
+  return code === 'BACKUP_MISSING' ? t('plan.blockerBackupMissing') : message;
+}
+
 async function copyCli(): Promise<void> {
-  if (cliText.value === '') return;
+  if (!canCopyCli.value) return;
   copyState.value = await copyText(cliText.value);
 }
 
@@ -93,13 +128,13 @@ function selectFallback(event: Event): void {
     <div class="panel-head">
       <h2 id="plan-title">{{ t('panel.plan') }}</h2>
       <span
-        v-if="store.plan !== null"
+        v-if="activePlan !== null"
         class="ui-badge"
-        :class="store.plan.writeRecommendationsAllowed ? 'ok' : 'danger'"
+        :class="activePlan.writeRecommendationsAllowed ? 'ok' : 'danger'"
       >
         {{ t('plan.writeRecommendations') }}
         {{
-          store.plan.writeRecommendationsAllowed
+          activePlan.writeRecommendationsAllowed
             ? t('plan.writeAllowed')
             : t('plan.writeBlocked')
         }}
@@ -108,26 +143,26 @@ function selectFallback(event: Event): void {
 
     <div class="panel-body">
       <p v-if="store.planGate.ok === false" class="alert alert-error" role="alert">
-        <strong>{{ t('plan.blocked') }}</strong> {{ store.planGate.reason }}
+        <strong>{{ t('plan.blocked') }}</strong> {{ gateReasonText(store.planGate.reason) }}
       </p>
 
       <div class="ui-row-center">
         <button type="button" class="ui-btn primary" @click="store.buildPlanNow()">
           {{ t('plan.build') }}
         </button>
-        <span v-if="store.plan !== null" class="ui-badge">
-          {{ t('plan.firmware') }} {{ store.plan.firmware.raw }}
+        <span v-if="activePlan !== null" class="ui-badge">
+          {{ t('plan.firmware') }} {{ activePlan.firmware.raw }}
         </span>
       </div>
 
       <div v-if="store.planBlockers !== null" class="alert alert-error" role="alert">
         <p v-for="blocker in store.planBlockers" :key="blocker.code">
-          <code>{{ blocker.code }}</code>: {{ blocker.message }}
+          <code>{{ blocker.code }}</code>: {{ blockerText(blocker.code, blocker.message) }}
         </p>
       </div>
 
-      <template v-if="store.plan !== null">
-        <div v-if="store.plan.deltas.length === 0" class="ui-empty">
+      <template v-if="activePlan !== null">
+        <div v-if="activePlan.deltas.length === 0" class="ui-empty">
           <span class="ui-empty-icon" aria-hidden="true">◎</span>
           <p>{{ t('plan.noDeltas') }}</p>
           <button type="button" class="ui-btn secondary" @click="store.buildPlanNow()">
@@ -142,7 +177,7 @@ function selectFallback(event: Event): void {
           :aria-label="t('plan.cardListAria')"
         >
           <article
-            v-for="(delta, index) in store.plan.deltas"
+            v-for="(delta, index) in activePlan.deltas"
             :key="delta.key"
             class="rec-card"
             :class="{ selected: isSelected(delta.key) }"
@@ -162,8 +197,8 @@ function selectFallback(event: Event): void {
                   <span aria-hidden="true">→</span>
                   <code>{{ delta.newValue }}</code>
                 </span>
-                <span class="ui-badge" :class="riskBadge(card(delta).risk)">
-                  {{ t('plan.risk', { risk: card(delta).risk }) }}
+                <span class="ui-badge" :class="riskBadge(delta.riskLevel)">
+                  {{ t('plan.risk', { risk: riskLabel(delta.riskLevel) }) }}
                 </span>
               </label>
               <p class="rec-title">{{ card(delta).title }}</p>
@@ -196,7 +231,7 @@ function selectFallback(event: Event): void {
           </article>
         </div>
 
-        <div v-if="store.plan.deltas.length > 0" class="ui-card plan-summary">
+        <div v-if="activePlan.deltas.length > 0" class="ui-card plan-summary">
           <div class="plan-summary-count">
             <strong>{{ t('plan.selected', { selected: selectedCount, total: deltas.length }) }}</strong>
             <span>{{ t('plan.summaryHint') }}</span>
@@ -237,10 +272,10 @@ function selectFallback(event: Event): void {
           </div>
         </div>
 
-        <template v-if="store.plan.writeRecommendationsAllowed">
+        <template v-if="activePlan.writeRecommendationsAllowed">
           <div v-if="conflictWarnings.length > 0" class="alert alert-caution" role="alert">
-            <p v-for="warning in conflictWarnings" :key="warning">
-              <strong>{{ t('plan.pairedUnchecked') }}</strong> {{ warning }}
+            <p>
+              <strong>{{ t('plan.pairedUnchecked') }}</strong> {{ t('plan.pairedWarning') }}
             </p>
           </div>
 
@@ -281,7 +316,7 @@ function selectFallback(event: Event): void {
 
           <p v-if="!clipboardReady" class="empty">{{ t('plan.clipboardUnavailable') }}</p>
           <p v-if="copyState === 'copied'" class="empty" role="status">{{ t('plan.copied') }}</p>
-          <template v-if="copyState === 'fallback'">
+          <template v-if="copyState === 'fallback' && canCopyCli">
             <div class="plan-fallback">
               <p class="empty">{{ t('plan.fallback') }}</p>
               <label class="field">
@@ -313,13 +348,13 @@ function selectFallback(event: Event): void {
           <summary>{{ t('common.technicalDetails') }}</summary>
           <div class="ui-disclosure-body">
             <p>
-              Plan <code>{{ store.plan.id }}</code> · {{ t('plan.firmware') }}
-              <code>{{ store.plan.firmware.raw }}</code>
+              Plan <code>{{ activePlan.id }}</code> · {{ t('plan.firmware') }}
+              <code>{{ activePlan.firmware.raw }}</code>
             </p>
             <h3>{{ t('plan.diagnostics') }}</h3>
-            <ul v-if="store.plan.diagnostics.length > 0" class="hint-list">
+            <ul v-if="activePlan.diagnostics.length > 0" class="hint-list">
               <li
-                v-for="(entry, index) in store.plan.diagnostics"
+                v-for="(entry, index) in activePlan.diagnostics"
                 :key="index"
                 class="hint-item"
               >

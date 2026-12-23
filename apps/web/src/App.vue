@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { CraftProfile, TuneMode } from '@pilottune/tuner-rules';
 import BackupPanel from './components/BackupPanel.vue';
 import ConductorPanel from './components/ConductorPanel.vue';
@@ -91,6 +91,8 @@ const analysisTab = ref<AnalysisTab>('segments');
 const labTab = ref<LabTab>('rates');
 const toolsTab = ref<ToolsTab>('migration');
 const shareOpen = ref(false);
+const shareModal = ref<HTMLElement | null>(null);
+const shareTrigger = ref<HTMLElement | null>(null);
 const fleetDemoSignal = ref(0);
 const privacyNotice = ref<string | null>(null);
 const importMessage = computed(() => store.importError);
@@ -150,10 +152,47 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
+  document.body.style.overflow = '';
 });
 
+function modalFocusables(): HTMLElement[] {
+  const root = shareModal.value;
+  if (root === null) return [];
+  return [
+    ...root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ].filter((element) => element.getClientRects().length > 0);
+}
+
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && shareOpen.value) closeShare();
+  if (!shareOpen.value) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeShare();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const root = shareModal.value;
+  if (root === null) return;
+  const items = modalFocusables();
+  if (items.length === 0) {
+    event.preventDefault();
+    root.focus();
+    return;
+  }
+  const first = items[0]!;
+  const last = items[items.length - 1]!;
+  const active = document.activeElement;
+  if (event.shiftKey) {
+    if (active === first || active === root) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (active === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 function go(section: Section): void {
@@ -214,12 +253,27 @@ function openFleetDemo(): void {
   go('tools');
 }
 
-function openShare(): void {
+async function showShareModal(): Promise<void> {
+  shareTrigger.value =
+    document.activeElement instanceof HTMLElement ? document.activeElement : shareTrigger.value;
   shareOpen.value = true;
+  document.body.style.overflow = 'hidden';
+  await nextTick();
+  shareModal.value?.focus();
+}
+
+async function openShare(): Promise<void> {
+  appStore.setShareConfig(null);
+  await showShareModal();
 }
 
 function closeShare(): void {
   shareOpen.value = false;
+  appStore.setShareConfig(null);
+  document.body.style.overflow = '';
+  void nextTick(() => {
+    shareTrigger.value?.focus();
+  });
 }
 
 function setProfile(event: Event): void {
@@ -241,6 +295,7 @@ function onImportFile(event: Event): void {
 }
 
 function dismissShare(): void {
+  appStore.setShareConfig(null);
   shareLink.value = null;
   try {
     history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
@@ -249,15 +304,16 @@ function dismissShare(): void {
   }
 }
 
-function loadShareIntoPreview(): void {
+async function loadShareIntoPreview(): Promise<void> {
   if (shareConfig.value === null) return;
   appStore.setShareConfig(shareConfig.value);
-  shareOpen.value = true;
+  await showShareModal();
 }
 
 function sendShareToDna(): void {
   if (shareConfig.value === null) return;
   appStore.sendToDna(shareConfig.value);
+  appStore.setShareConfig(null);
   dismissShare();
   openLab('dna');
 }
@@ -265,7 +321,7 @@ function sendShareToDna(): void {
 
 <template>
   <div class="app-shell">
-    <header class="topbar">
+    <header class="topbar" :inert="shareOpen">
       <div class="topbar-inner">
         <a
           class="brand"
@@ -316,6 +372,7 @@ function sendShareToDna(): void {
           </button>
           <button
             v-if="hasSession"
+            ref="shareTrigger"
             type="button"
             class="ui-btn secondary"
             @click="openShare"
@@ -326,7 +383,7 @@ function sendShareToDna(): void {
       </div>
     </header>
 
-    <main id="top" class="app-main">
+    <main id="top" class="app-main" :inert="shareOpen">
       <!-- 1. Start -->
       <section
         v-if="activeSection === 'start'"
@@ -630,50 +687,46 @@ function sendShareToDna(): void {
             </article>
           </div>
 
-          <div class="ui-tabs" role="tablist" :aria-label="t('tune.tabsAria')">
+          <div class="ui-tabs" role="group" :aria-label="t('tune.tabsAria')">
             <button
               type="button"
-              role="tab"
               class="ui-tab"
               :class="{ active: analysisTab === 'segments' }"
-              :aria-selected="analysisTab === 'segments'"
+              :aria-pressed="analysisTab === 'segments'"
               @click="analysisTab = 'segments'"
             >
               {{ t('tune.tabSegments') }}
             </button>
             <button
               type="button"
-              role="tab"
               class="ui-tab"
               :class="{ active: analysisTab === 'fft' }"
-              :aria-selected="analysisTab === 'fft'"
+              :aria-pressed="analysisTab === 'fft'"
               @click="analysisTab = 'fft'"
             >
               {{ t('tune.tabFft') }}
             </button>
             <button
               type="button"
-              role="tab"
               class="ui-tab"
               :class="{ active: analysisTab === 'power' }"
-              :aria-selected="analysisTab === 'power'"
+              :aria-pressed="analysisTab === 'power'"
               @click="analysisTab = 'power'"
             >
               {{ t('tune.tabPower') }}
             </button>
             <button
               type="button"
-              role="tab"
               class="ui-tab"
               :class="{ active: analysisTab === 'pilot' }"
-              :aria-selected="analysisTab === 'pilot'"
+              :aria-pressed="analysisTab === 'pilot'"
               @click="analysisTab = 'pilot'"
             >
               {{ t('tune.tabPilot') }}
             </button>
           </div>
 
-          <div class="tab-pane" role="tabpanel">
+          <div class="tab-pane">
             <template v-if="analysisTab === 'segments'">
               <div v-if="store.mode === 'stick-first'" class="ui-empty">
                 <span class="ui-empty-icon" aria-hidden="true">≈</span>
@@ -795,50 +848,46 @@ function sendShareToDna(): void {
           </div>
         </div>
 
-        <div class="ui-tabs" role="tablist" :aria-label="t('lab.tabsAria')">
+        <div class="ui-tabs" role="group" :aria-label="t('lab.tabsAria')">
           <button
             type="button"
-            role="tab"
             class="ui-tab"
             :class="{ active: labTab === 'rates' }"
-            :aria-selected="labTab === 'rates'"
+            :aria-pressed="labTab === 'rates'"
             @click="labTab = 'rates'"
           >
             {{ t('lab.tabRates') }}
           </button>
           <button
             type="button"
-            role="tab"
             class="ui-tab"
             :class="{ active: labTab === 'trainer' }"
-            :aria-selected="labTab === 'trainer'"
+            :aria-pressed="labTab === 'trainer'"
             @click="labTab = 'trainer'"
           >
             {{ t('lab.tabTrainer') }}
           </button>
           <button
             type="button"
-            role="tab"
             class="ui-tab"
             :class="{ active: labTab === 'dna' }"
-            :aria-selected="labTab === 'dna'"
+            :aria-pressed="labTab === 'dna'"
             @click="labTab = 'dna'"
           >
             {{ t('lab.tabDna') }}
           </button>
           <button
             type="button"
-            role="tab"
             class="ui-tab"
             :class="{ active: labTab === 'power' }"
-            :aria-selected="labTab === 'power'"
+            :aria-pressed="labTab === 'power'"
             @click="labTab = 'power'"
           >
             {{ t('lab.tabPower') }}
           </button>
         </div>
 
-        <div class="tab-pane" role="tabpanel">
+        <div class="tab-pane">
           <CurvesPanel v-if="labTab === 'rates'" />
           <TrainerPanel v-else-if="labTab === 'trainer'" />
           <DnaTransferPanel v-else-if="labTab === 'dna'" />
@@ -856,50 +905,46 @@ function sendShareToDna(): void {
           </div>
         </div>
 
-        <div class="ui-tabs" role="tablist" :aria-label="t('tools.tabsAria')">
+        <div class="ui-tabs" role="group" :aria-label="t('tools.tabsAria')">
           <button
             type="button"
-            role="tab"
             class="ui-tab"
             :class="{ active: toolsTab === 'migration' }"
-            :aria-selected="toolsTab === 'migration'"
+            :aria-pressed="toolsTab === 'migration'"
             @click="toolsTab = 'migration'"
           >
             {{ t('tools.tabMigration') }}
           </button>
           <button
             type="button"
-            role="tab"
             class="ui-tab"
             :class="{ active: toolsTab === 'conductor' }"
-            :aria-selected="toolsTab === 'conductor'"
+            :aria-pressed="toolsTab === 'conductor'"
             @click="toolsTab = 'conductor'"
           >
             {{ t('tools.tabConductor') }}
           </button>
           <button
             type="button"
-            role="tab"
             class="ui-tab"
             :class="{ active: toolsTab === 'fleet' }"
-            :aria-selected="toolsTab === 'fleet'"
+            :aria-pressed="toolsTab === 'fleet'"
             @click="toolsTab = 'fleet'"
           >
             {{ t('tools.tabFleet') }}
           </button>
           <button
             type="button"
-            role="tab"
             class="ui-tab"
             :class="{ active: toolsTab === 'fc' }"
-            :aria-selected="toolsTab === 'fc'"
+            :aria-pressed="toolsTab === 'fc'"
             @click="toolsTab = 'fc'"
           >
             {{ t('tools.tabFc') }}
           </button>
         </div>
 
-        <div class="tab-pane" role="tabpanel">
+        <div class="tab-pane">
           <MigrationPanel v-if="toolsTab === 'migration'" />
           <ConductorPanel
             v-else-if="toolsTab === 'conductor'"
@@ -936,7 +981,7 @@ function sendShareToDna(): void {
       </section>
     </main>
 
-    <nav class="bottom-nav" :aria-label="t('nav.aria')">
+    <nav class="bottom-nav" :aria-label="t('nav.aria')" :inert="shareOpen">
       <button
         v-for="item in NAV"
         :key="item.id"
@@ -953,16 +998,23 @@ function sendShareToDna(): void {
       </button>
     </nav>
 
-    <footer class="footer">
+    <footer class="footer" :inert="shareOpen">
       <span>{{ t('app.footerLicense') }}</span>
       <span>{{ t('app.footerBrowser') }}</span>
       <span>{{ t('app.footerCleanRoom') }}</span>
     </footer>
 
     <div v-if="shareOpen" class="modal-backdrop" @click.self="closeShare">
-      <div class="ui-modal" role="dialog" aria-modal="true" :aria-label="t('panel.share')">
+      <div
+        ref="shareModal"
+        class="ui-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-modal-title"
+        tabindex="-1"
+      >
         <div class="ui-modal-head">
-          <h2>{{ t('panel.share') }}</h2>
+          <h2 id="share-modal-title">{{ t('panel.share') }}</h2>
           <button
             type="button"
             class="ui-btn ghost compact"

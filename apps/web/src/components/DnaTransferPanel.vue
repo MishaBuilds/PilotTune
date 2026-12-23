@@ -250,7 +250,7 @@ const tableRows = computed(() =>
 const targetCli = computed(() => {
   const lines = [
     `# Pilot DNA transfer: source ${sourceAngle.value} deg -> target ${targetAngle.value} deg`,
-    `# tilt compensation blend ${blendPct.value}% (unverified camera geometry)`,
+    `# tilt compensation blend ${blendPct.value}% (review camera geometry)`,
     '# Review before pasting. Save `diff all` first.',
   ];
   for (const axis of RATE_AXES) {
