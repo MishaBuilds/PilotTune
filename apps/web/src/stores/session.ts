@@ -827,6 +827,39 @@ export const useSessionStore = defineStore('session', () => {
     stickMetrics.value = computePilotMetrics({ mode: 'stick-first', stream });
   }
 
+  /**
+   * Feed a trainer capture into the live session: the same RawStickStream
+   * path as a radio capture, so PilotMetrics and the MDI heatmap update at
+   * once. Demo input is labelled as such; it never pretends to be a radio.
+   */
+  function applyTrainerCapture(
+    stream: RawStickStream,
+    options: { readonly demo: boolean; readonly rates: StickCaptureRates },
+  ): void {
+    stickStream.value = stream;
+    stickDeflection.value = computeDeflectionHistogram({
+      timeS: stream.timeS,
+      roll: stream.roll,
+      pitch: stream.pitch,
+      yaw: stream.yaw,
+    });
+    const durationS =
+      stream.timeS.length > 1
+        ? stream.timeS[stream.timeS.length - 1]! - stream.timeS[0]!
+        : 0;
+    captureInsufficient.value = durationS < MIN_STICK_FIRST_CAPTURE_S;
+    captureSource.value = stream.source;
+    captureRates.value = options.rates;
+    captureRecord.value = stickCaptureRecordFromStream(stream, {
+      id: `trainer-${Date.now()}`,
+      capturedAt: new Date().toISOString(),
+      deviceLabel: options.demo
+        ? 'Demo input (pointer/keys) - not a radio'
+        : 'Stick trainer capture',
+    });
+    computeStickFirstMetrics();
+  }
+
   function setQuestionnaire(next: FlightSymptomQuestionnaire): void {
     questionnaire.value = next;
   }
@@ -1127,6 +1160,7 @@ export const useSessionStore = defineStore('session', () => {
     stopCapture,
     importCaptureFile,
     computeStickFirstMetrics,
+    applyTrainerCapture,
     setQuestionnaire,
     loadRaceDemo,
     loadWhoopDemo,

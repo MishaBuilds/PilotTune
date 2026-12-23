@@ -19,6 +19,7 @@ import SameSessionCard from './components/SameSessionCard.vue';
 import StepResponsePanel from './components/StepResponsePanel.vue';
 import StickFirstPanel from './components/StickFirstPanel.vue';
 import TimelinePanel from './components/TimelinePanel.vue';
+import TrainerPanel from './components/TrainerPanel.vue';
 import { downloadTextFile } from './lib/clipboard';
 import { useSessionStore } from './stores/session';
 
@@ -80,6 +81,8 @@ function onImportFile(event: Event): void {
       <DemoLauncher />
 
       <ConductorPanel />
+
+      <TrainerPanel />
 
       <p v-if="privacyNotice !== null" class="alert alert-caution" role="status">
         {{ privacyNotice }}

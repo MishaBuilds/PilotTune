@@ -77,6 +77,7 @@ Files never leave the device. No telemetry, no analytics, no remote fonts or CDN
 - **Full Loop Mode** for 5-inch builds and TinyWhoops with Blackbox: backup gate, streaming log parse, manual labels for 8 maneuvers (`Hover`, `Slow throttle sweeps`, `Snap rolls`, `Snap flips`, `Yaw spins`, `Punch-outs`, `Split-S`, `Land`), FFT and step response, pilot metrics, mechanical health check, and a gated CLI plan.
 - **Stick-First / No-Blackbox Mode** for 1S TinyWhoops without dataflash: `diff all` audit, Gamepad/WebHID stick capture, flight symptom questionnaire, and safe deltas.
 - **Field Conductor:** an offline voice/beep coach for the 8-maneuver test pack (5" Race and 1S TinyWhoop presets, editable durations, optional screen wake lock) that needs no network and no installed TTS voices.
+- **Stick Trainer:** a built-in 2D canvas mini-trainer with six drills, a Mode 2 HUD, demo/gamepad/WebHID input, honest poll vs unique-update rates, and one-click capture into the session metrics and MDI heatmap.
 - Local JSON project export/import.
 - v0.2 alpha: local **fleet history** in IndexedDB (quads, saved sessions, FFT noise/wear comparison, delete and clear-all; JSON export/import compatible) with a graceful fallback when storage is unavailable.
 - v0.2 alpha: optional **experimental WebSerial** panel for MSP v1 metadata, `diff all` capture, `status`, guarded plan/rollback CLI apply, and a separate explicit `save`. Writes require a same-session backup confirmation. **Mock-tested only; untested on real FC hardware.** Manual file + clipboard remains the default path.

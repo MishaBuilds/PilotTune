@@ -1260,3 +1260,36 @@ canvas {
     transition: none;
   }
 }
+
+/* PR-19: in-browser 2D stick trainer */
+.trainer-canvas-wrap {
+  width: 100%;
+  max-width: 100%;
+  margin: 10px 0 4px;
+}
+
+.trainer-canvas {
+  display: block;
+  width: 100%;
+  background: #0f141b;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  touch-action: none;
+}
+
+.trainer-readout {
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.trainer-badges,
+.trainer-actions {
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .trainer-actions .btn {
+    flex: 1 1 auto;
+  }
+}
