@@ -77,6 +77,7 @@ describe('selectSession', () => {
     ];
     store.selectedSessionIndex = 0;
     store.hints = [segment];
+    store.analysisBusy = true;
 
     store.selectSession(1);
 
@@ -85,6 +86,8 @@ describe('selectSession', () => {
     expect(store.hints).toEqual([]);
     expect(store.dspReports).toEqual([]);
     expect(store.analysisDone).toBe(false);
+    // Terminating the worker during analysis must release the UI spinner.
+    expect(store.analysisBusy).toBe(false);
     expect(store.plan).toBeNull();
     expect(store.timeline?.durationS).toBeCloseTo(0.0005, 9);
     expect(store.timeline?.stick.roll.v).toEqual([2, 2]);

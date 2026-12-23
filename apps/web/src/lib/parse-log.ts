@@ -74,7 +74,11 @@ export async function parseLogFile(
     }
     tee.onmessage?.(message);
   };
-  // Retain every batch: the composition root builds analysis streams once.
+  // Retain every batch: the composition root rebuilds analysis streams when
+  // the pilot switches flights, without re-parsing. Memory ceiling: decoded
+  // Float64 batches stay alive for the loaded file, roughly the column data
+  // size of the log (hundreds of MB for a 50-100 MB multi-session .bbl).
+  // Eviction would trade memory for a re-parse; not done in v0.2.
   const driverOptions: { maxRetainedBatches: number; signal?: AbortSignal } = {
     maxRetainedBatches: Number.POSITIVE_INFINITY,
   };

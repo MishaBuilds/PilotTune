@@ -20,9 +20,11 @@ const copyState = ref<'idle' | 'copied' | 'fallback'>('idle');
 const clipboardReady = isClipboardAvailable();
 const selectedKeys = ref<ReadonlySet<string>>(new Set());
 
-// A new plan starts with every allowed recommendation selected.
+// A new plan starts with every allowed recommendation selected. Watch the
+// object, not the id: the id is deterministic per mode + backup, so a rebuild
+// with the same backup can change delta values under the same id.
 watch(
-  () => store.plan?.id ?? null,
+  () => store.plan,
   () => {
     selectedKeys.value = new Set(store.plan?.deltas.map((delta) => delta.key) ?? []);
   },
@@ -46,6 +48,8 @@ const rollbackText = computed(() =>
 const conflictWarnings = computed(() =>
   store.plan !== null ? dependentWarnings(store.plan.deltas, selectedKeys.value) : [],
 );
+// Never copy a CLI block that would drop a paired safety reset.
+const canCopyCli = computed(() => cliText.value !== '' && conflictWarnings.value.length === 0);
 
 function isSelected(key: string): boolean {
   return selectedKeys.value.has(key);
@@ -214,7 +218,7 @@ function selectFallback(event: Event): void {
           }}</pre>
 
           <div class="row">
-            <button type="button" class="btn" :disabled="cliText === ''" @click="copyCli">
+            <button type="button" class="btn" :disabled="!canCopyCli" @click="copyCli">
               Copy CLI
             </button>
             <button type="button" class="btn btn-quiet" :disabled="rollbackText === ''" @click="copyRollback">

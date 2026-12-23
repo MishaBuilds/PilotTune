@@ -172,6 +172,7 @@ export const useSessionStore = defineStore('session', () => {
     return logSessions.value.find((session) => session.index === selectedSessionIndex.value) ?? null;
   });
   let parseAbort: AbortController | null = null;
+  let parseGeneration = 0;
 
   // ---------- analysis ----------
   const analysisBusy = ref(false);
@@ -365,7 +366,12 @@ export const useSessionStore = defineStore('session', () => {
       parseState.value = 'error';
       return;
     }
-    parseAbort = new AbortController();
+    // A newer load owns the state: abort the old parse and ignore its late
+    // events through the generation token.
+    parseAbort?.abort();
+    const controller = new AbortController();
+    parseAbort = controller;
+    const generation = ++parseGeneration;
     parseState.value = 'parsing';
     parseFrames.value = 0;
     parseError.value = null;
@@ -374,6 +380,9 @@ export const useSessionStore = defineStore('session', () => {
     logBatches.value = [];
     logSessions.value = [];
     selectedSessionIndex.value = 0;
+    streams.value = null;
+    timeline.value = null;
+    hintsQuality.value = { status: 'ok', reasons: [] };
     segments.value = [];
     hints.value = [];
     dspReports.value = [];
@@ -385,6 +394,7 @@ export const useSessionStore = defineStore('session', () => {
     planBlockers.value = null;
     resetDspWorker();
     const sha = await digestFileSha256Hex(file);
+    if (generation !== parseGeneration) return;
     logInfo.value = { fileName: file.name, byteLength: file.size, sha256: sha };
     try {
       const result = await parseLogFile(
@@ -394,12 +404,13 @@ export const useSessionStore = defineStore('session', () => {
             type: 'module',
           }),
         {
-          signal: parseAbort.signal,
+          signal: controller.signal,
           onFramesSeen: (frames) => {
-            parseFrames.value = frames;
+            if (generation === parseGeneration) parseFrames.value = frames;
           },
         },
       );
+      if (generation !== parseGeneration) return;
       if (result.cancelled) {
         parseState.value = 'aborted';
         return;
@@ -425,6 +436,7 @@ export const useSessionStore = defineStore('session', () => {
       }
       parseState.value = 'done';
     } catch (error) {
+      if (generation !== parseGeneration) return;
       parseError.value = {
         code: 'TRUNCATED_STREAM',
         message: `parse failed: ${String(error)}`,
@@ -477,6 +489,10 @@ export const useSessionStore = defineStore('session', () => {
       dspWorker = null;
     }
     streamsInWorker = false;
+    // A terminated worker never posts a result, so clear the pending UI state
+    // here or the Run button stays disabled forever.
+    analysisBusy.value = false;
+    pendingPlanRebuild = false;
   }
 
   /**
@@ -498,8 +514,8 @@ export const useSessionStore = defineStore('session', () => {
     analysisDone.value = false;
     plan.value = null;
     planBlockers.value = null;
-    pendingPlanRebuild = wasAnalyzed && hadPlan;
     resetDspWorker();
+    pendingPlanRebuild = wasAnalyzed && hadPlan;
     const header = logHeader.value;
     streams.value =
       header === null

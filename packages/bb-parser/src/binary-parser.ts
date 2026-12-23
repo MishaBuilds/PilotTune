@@ -828,11 +828,8 @@ export class BinaryBlackboxParser implements IBlackboxParser {
       }
       history.prev2 = history.prev1;
       history.prev1 = values;
-      observeSessionValues(
-        statsAt(sessionStats, sessionIndex),
-        spec.fields.map((field) => field.name),
-        values,
-      );
+      // S/G/H frames stay out of session stats: they run at a different rate
+      // and would mix units with main-frame columns.
       return 'ok';
     };
 
@@ -1034,6 +1031,9 @@ export class BinaryBlackboxParser implements IBlackboxParser {
             });
           }
           stream.skip(idx + sessionMarkerBytes.length);
+          // Documented limit: a session starts only here, after an End of log
+          // event. A truncated session without one is merged into the previous
+          // flight's summary.
           sessionIndex++;
           block = { headers: {}, headerLineCount: 0 };
           state = 'headers';

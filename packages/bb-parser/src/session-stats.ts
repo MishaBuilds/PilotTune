@@ -10,9 +10,11 @@ export interface MutableSessionStats {
   firstTimeUs: number | null;
   lastTimeUs: number | null;
   maxThrottle: number | null;
+  maxRcThrottle: number | null;
   minVbat: number | null;
   maxGyro: number | null;
   sawThrottle: boolean;
+  sawRcThrottle: boolean;
   sawVbat: boolean;
   sawGyro: boolean;
 }
@@ -23,9 +25,11 @@ export function createSessionStats(): MutableSessionStats {
     firstTimeUs: null,
     lastTimeUs: null,
     maxThrottle: null,
+    maxRcThrottle: null,
     minVbat: null,
     maxGyro: null,
     sawThrottle: false,
+    sawRcThrottle: false,
     sawVbat: false,
     sawGyro: false,
   };
@@ -65,9 +69,15 @@ export function observeSessionValues(
     const name = names[index];
     const value = values[index];
     if (name === undefined || value === undefined || !Number.isFinite(value)) continue;
-    if (name === 'throttle' || name === 'rcCommand[3]') {
+    if (name === 'throttle') {
       stats.sawThrottle = true;
       stats.maxThrottle = stats.maxThrottle === null ? value : Math.max(stats.maxThrottle, value);
+      continue;
+    }
+    if (name === 'rcCommand[3]') {
+      stats.sawRcThrottle = true;
+      stats.maxRcThrottle =
+        stats.maxRcThrottle === null ? value : Math.max(stats.maxRcThrottle, value);
       continue;
     }
     if (name.toLowerCase().includes('vbat')) {
@@ -94,7 +104,8 @@ export function finalizeSessionSummaries(
   let startIndex = 0;
   for (let index = 0; index < stats.length; index++) {
     const entry = stats[index];
-    if (entry === undefined) continue;
+    // A header without a single decoded main frame is not a flight.
+    if (entry === undefined || entry.frameCount === 0) continue;
     const durationUs =
       entry.firstTimeUs !== null && entry.lastTimeUs !== null
         ? entry.lastTimeUs - entry.firstTimeUs
@@ -110,7 +121,13 @@ export function finalizeSessionSummaries(
       firstTimeUs: entry.firstTimeUs,
       lastTimeUs: entry.lastTimeUs,
       sampleRateHz,
-      maxThrottle: entry.sawThrottle ? entry.maxThrottle : null,
+      // Prefer the explicit throttle column; rcCommand[3] is a fallback and
+      // may use a different raw scale.
+      maxThrottle: entry.sawThrottle
+        ? entry.maxThrottle
+        : entry.sawRcThrottle
+          ? entry.maxRcThrottle
+          : null,
       minVbat: entry.sawVbat ? entry.minVbat : null,
       maxGyro: entry.sawGyro ? entry.maxGyro : null,
     });

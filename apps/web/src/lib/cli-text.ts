@@ -11,6 +11,9 @@ const SET_LINE = /^set (\S+) = /;
 
 function filterBlock(block: string, selectedKeys: ReadonlySet<string> | undefined): string {
   if (selectedKeys === undefined) return block;
+  // The plan contract emits only `set key = value` lines. Dropping anything
+  // else is deliberate: a future non-set line must not slip through a filter
+  // that cannot attribute it to a selected recommendation.
   return block
     .split('\n')
     .filter((line) => {
