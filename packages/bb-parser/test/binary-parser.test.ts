@@ -352,6 +352,52 @@ describe('ADR-007 binary decoder: damage, truncation, gating', () => {
     expect(merged.timeUs[2]).toBe(0x100000005);
     expect(merged.timeUs[3]).toBe(0x10000000a);
   });
+
+  it('decodes vbatLatest above vbatref (NEG_14BIT positive delta)', async () => {
+    const layout = modernFieldLayout();
+    const session = new BinaryLogSession({
+      fields: layout.fields,
+      iPredictors: layout.iPredictors,
+      iEncodings: layout.iEncodings,
+      pPredictors: layout.pPredictors,
+      pEncodings: layout.pEncodings,
+      constants: { minthrottle: 1000, vbatref: 1500, motorOutputLow: 1000, motorOutputHigh: 2000 },
+    });
+    const headerText = headerLines({
+      extraHeaders: [
+        'H Data version:2',
+        'H Firmware type:Betaflight',
+        'H Firmware revision:BF 4.5.2 (024f8e13d) PT',
+        'H I interval:128',
+        'H motorOutput:1000,2000',
+        'H vbatref:1500',
+        'H minthrottle:1000',
+      ],
+      fields: layout.fields,
+      iSigned: layout.iSigned,
+      iPredictors: layout.iPredictors,
+      iEncodings: layout.iEncodings,
+      pPredictors: layout.pPredictors,
+      pEncodings: layout.pEncodings,
+    });
+    const order = layout.fields.map((field) => field.name);
+    const vbatValues = [1534, 1525, 1400];
+    const bytes: number[] = [];
+    for (const line of headerText) bytes.push(...new Uint8Array(Buffer.from(`${line}\n`, 'utf8')));
+    for (let i = 0; i < vbatValues.length; i++) {
+      const type = i === 0 ? 'I' : 'P';
+      const row = order.map((name) => {
+        if (name === 'time') return i * 500;
+        if (name === 'loopIteration') return i;
+        if (name === 'vbatLatest') return vbatValues[i] ?? 0;
+        return 0;
+      });
+      bytes.push(type === 'I' ? 0x49 : 0x50, ...session.encodeMainFrame(type, row));
+    }
+    const events = await collectEvents(new BinaryBlackboxParser().parse(chunksOf(new Uint8Array(bytes), 3)));
+    const merged = mergeBatches(batchEvents(events));
+    expect([...merged.columns.get('vbatLatest') ?? []]).toEqual(vbatValues);
+  });
 });
 
 describe('ADR-007 documented encodings: encoder/decoder agreement', () => {
@@ -370,8 +416,10 @@ describe('ADR-007 documented encodings: encoder/decoder agreement', () => {
     }
   });
 
-  it('NEG_14BIT round-trips documented battery-style deltas', () => {
-    for (const delta of [0, -1, -16, -16383]) {
+  it('NEG_14BIT round-trips documented battery-style deltas on both sides of the reference', () => {
+    // The stored value is (-delta) mod 2^14, so positive deltas (voltage above
+    // vbatref) must decode too, not just negative ones.
+    for (const delta of [0, -1, -16, -8192, 1, 9, 100, 8191]) {
       const stream = new ByteStream();
       stream.push(new Uint8Array(writeNeg14Bit(delta)));
       const result = stream.readNeg14Bit();

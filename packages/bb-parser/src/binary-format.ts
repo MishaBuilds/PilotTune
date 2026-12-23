@@ -242,15 +242,15 @@ export class ByteStream {
   }
 
   /**
-   * NEG_14BIT: the delta was negated and stored as an unsigned 14-bit value
-   * (then unsigned VB). Decode: delta = -(stored & 0x3FFF).
+   * NEG_14BIT: the delta was negated, reduced modulo 2^14, and stored as an
+   * unsigned 14-bit value (then unsigned VB). Undo the modulo and interpret
+   * the result as a signed 14-bit delta: stored 9 -> -9, stored 0x3FFF -> +1.
    */
   readNeg14Bit(): VarIntResult {
     const u = this.readUnsignedVB();
     if (typeof u === 'string') return u;
-    const magnitude = u.value & 0x3fff;
-    // Avoid -0: it is not an observable value and breaks Object.is equality.
-    return { value: magnitude === 0 ? 0 : -magnitude };
+    const stored = u.value & 0x3fff;
+    return { value: signExtend((0x4000 - stored) & 0x3fff, 14) };
   }
 
   /**
