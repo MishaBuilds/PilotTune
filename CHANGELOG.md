@@ -18,6 +18,7 @@ v0.2 groundwork: experimental flight-controller access and local fleet history. 
 - `tuner-rules` + `apps/web`: BF 4.5 → 2025.12 / 2026.12+ `diff all` migration wizard. Profile-aware D-term value move (`d_min`/`d` → `d`/`d_max`, keeping active D when Dynamic D is off), confirmed renames (`simplified_dmax_gain`, `dshot_idle_value`), removal of `debug_mode = GYRO_SCALED`, feedforward default-shift notes, and a commented CLI script with no automatic `save`.
 - `dsp-engine` + `apps/web`: power/battery-sag diagnostics. Ten `vbat`-vs-throttle bins, pack/cell start/min and sag ΔV, an explicit cell-count estimate when `force_battery_cell_count` is absent, advisory TPA / `vbat_sag_compensation` / `thrust_linear` hints, and an honest `current channel unavailable` state instead of invented mΩ. The demo log now carries a plausible sag curve.
 - `tuner-rules` + `apps/web`: 1S TinyWhoop preset references (LiHV 4.35 V / LiPo 4.20 V chemistry; 65 mm 0702 / 75 mm 0802 / 75–85 mm 1002 frames) with a review-before-paste CLI copy. Presets never overwrite the backup or the plan.
+- `stick-capture` + `apps/web`: Pilot DNA transfer. Actual Rates move between quad classes and camera angles through the flat coordinated-turn yaw projection (`cos(α2) / cos(α1)`, `[VERIFY] V-7`), a conservative 0–100% blend, explicit center/max multipliers, angle and yaw-scale safety clamps, CLI-range rounding with zero-safe `expo`, and a strict portable `PilotDnaV1` JSON. The panel compares source and target curves for Roll/Pitch/Yaw and copies the target CLI with a review warning.
 
 ### Verified
 
@@ -27,6 +28,7 @@ v0.2 groundwork: experimental flight-controller access and local fleet history. 
 - PR-13 smoke at 390x844 and 1280x800: both demos load, unchecking a recommendation changes the CLI and rollback blocks (and rechecking restores them), a two-flight `.bbl` switches flights with updated facts, and the new checkbox/selector `aria-label`s are present.
 - PR-15 smoke at 390x844 and 1280x800: the Migration demo renders all four tables, shows the `d_min = 0` active-D warning, enables `Copy migrated CLI` (clipboard fallback text when denied), and produces zero console errors, zero external requests, and zero horizontal overflow.
 - PR-16 smoke at 390x844 and 1280x800: the 5" Race demo renders the vbat-vs-throttle chart with `ok` status and filled cards, the 1S TinyWhoop demo switches chemistry and frame presets and the reference CLI changes, with zero console errors, zero external requests, zero horizontal overflow, and zero panel/card overlaps.
+- PR-17 smoke at 390x844 and 1280x800: the 5" Race demo feeds `Use current session rates`, switching the target to TinyWhoop 25° updates the SVG curves and the before/after table, `Copy Target CLI` falls back to selectable text in headless Chrome, an invalid `PilotDnaV1` file is rejected without a crash, and there are zero console errors, zero external requests, zero horizontal overflow, and zero panel/chart overlaps.
 
 ### Known limitations
 

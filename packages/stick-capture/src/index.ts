@@ -76,6 +76,33 @@ export { applyCameraTransform, CAMERA_TRANSFORM_VERIFY_ID } from './camera.js';
 export type { CameraRates } from './camera.js';
 
 export {
+  transferPilotDna,
+  cameraYawScale,
+  createPilotDna,
+  encodePilotDnaJson,
+  parsePilotDnaJson,
+  DNA_VERIFY_ID,
+  DNA_ANGLE_MIN_DEG,
+  DNA_ANGLE_MAX_DEG,
+  YAW_SCALE_MIN,
+  YAW_SCALE_MAX,
+  DEFAULT_TILT_BLEND,
+  DNA_AXES,
+  DRONE_CLASSES,
+} from './dna-transfer.js';
+export type {
+  DnaAxis,
+  DnaAxisRates,
+  DnaRates,
+  DnaTransferInput,
+  DnaTransferResult,
+  DroneClass,
+  PilotDnaV1,
+  PilotDnaErrorCode,
+  PilotDnaParseResult,
+} from './dna-transfer.js';
+
+export {
   assembleRawStickStream,
   buildRawStickStream,
   buildBlackboxRcCommandStream,

@@ -1081,6 +1081,7 @@ export const useSessionStore = defineStore('session', () => {
     powerReport,
     cameraAngleInput,
     cameraAngleFromBackup,
+    resolvedCameraAngle,
     segments,
     confirmedSegments,
     stickAudit,

@@ -1013,6 +1013,35 @@ canvas {
   margin-bottom: 4px;
 }
 
+/* PR-17: Pilot DNA transfer */
+.dna-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.dna-chart {
+  min-width: 0;
+  margin: 0;
+}
+
+.dna-chart figcaption {
+  margin-top: 0;
+}
+
+.dna-warnings {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.dna-warnings li {
+  margin: 0;
+}
+
 /* PR-16: power / battery-sag cards */
 .power-toggle {
   display: inline-flex;

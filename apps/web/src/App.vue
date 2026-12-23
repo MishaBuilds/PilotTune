@@ -4,6 +4,7 @@ import type { TuneMode } from '@pilottune/tuner-rules';
 import BackupPanel from './components/BackupPanel.vue';
 import CurvesPanel from './components/CurvesPanel.vue';
 import DemoLauncher from './components/DemoLauncher.vue';
+import DnaTransferPanel from './components/DnaTransferPanel.vue';
 import FcConnectPanel from './components/FcConnectPanel.vue';
 import FftPanel from './components/FftPanel.vue';
 import FleetPanel from './components/FleetPanel.vue';
@@ -134,6 +135,7 @@ function onImportFile(event: Event): void {
         <HealthPanel source="stick-first" />
       </template>
 
+      <DnaTransferPanel />
       <MigrationPanel />
       <PlanPanel />
       <FleetPanel />

@@ -81,6 +81,7 @@ Files never leave the device. No telemetry, no analytics, no remote fonts or CDN
 - v0.2 alpha: optional **experimental WebSerial** panel for MSP v1 metadata, `diff all` capture, `status`, guarded plan/rollback CLI apply, and a separate explicit `save`. Writes require a same-session backup confirmation. **Mock-tested only; untested on real FC hardware.** Manual file + clipboard remains the default path.
 - Built-in **migration wizard** for `diff all`: BF 4.5 → 2025.12 / 2026.12+ with profile-aware D-term value moves (never zeroes an active D), confirmed renames, and manual-review flags. It prints a commented CLI script; it never saves.
 - **Power & battery sag** diagnostics: `vbat` vs throttle bins, pack/cell minimum and sag, an explicit cell-count estimate, and advisory TPA / sag-compensation hints. Internal resistance stays unavailable when the log has no verified current channel. Stick-First adds review-only **1S TinyWhoop presets** (LiHV/LiPo chemistry, 65/75/85 mm frames) that never overwrite your backup.
+- **Pilot DNA transfer**: carry Actual Rates between quad classes and camera angles with an explicit blend and scale, source-vs-target SVG curves, a before/after table, and a portable `PilotDnaV1` JSON. Tilt geometry is `[VERIFY] V-7`.
 
 Still out of scope: reading Betaflight Autotune/chirp data, audio test pack, LLM adapter, and `SharedArrayBuffer`.
 
