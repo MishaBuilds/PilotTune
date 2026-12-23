@@ -12,6 +12,7 @@ v0.2 groundwork: experimental flight-controller access and local fleet history. 
 - `fc-client`: CLI reads (`diff all` with SHA-256, `status` with flash size) and guarded writes. A write needs `backupConfirmed: true` plus a `diff all` captured on the same connection. A batch stops at the first CLI error, never sends `save`, and `save` is a separate explicit step that is never retried.
 - `apps/web`: optional "Connect FC (WebSerial)" panel with an `experimental / untested on real FC` badge, automatic backup capture into the existing `diff all` parser, plan/rollback apply, and a separate save.
 - `apps/web`: local IndexedDB fleet history (schema v1): quads, stored `SessionRecordV1` sessions, compact FFT snapshots, wear/noise comparison with a named 6 dB threshold, delete, clear-all, and JSON export/import compatibility. Falls back cleanly when IndexedDB is blocked.
+- `apps/web`: 2 kHz race demo with visible motor (~240 Hz) and frame (~350 Hz) peaks, filter/RPM overlays on the FFT panel, and a one-click Fleet Wear Compare demo (fresh vs worn bearing, +12–18 dB around 350 Hz).
 - `bb-parser`: relative `PILOTTUNE_REAL_LOGS` paths resolve from the invocation directory (`INIT_CWD`) or repo root.
 
 ### Verified
@@ -23,7 +24,7 @@ v0.2 groundwork: experimental flight-controller access and local fleet history. 
 ### Known limitations
 
 - **WebSerial is mock-tested only.** It has not run on a physical flight controller. MSP command IDs and CLI prompt behavior remain `[VERIFY]` on real hardware (`V-5` open).
-- Wear comparison needs FFT-bearing sessions. The bundled demos have FFT disabled by their sample rate, so their comparison honestly reports `insufficient`.
+- Wear comparison needs FFT-bearing sessions. The Fleet Wear Compare demo seeds two of them; the Stick-First demo has no FFT by design.
 - No real BF 2025.12 / 2026.12+ or TinyWhoop logs are available yet.
 
 ## [0.1.0-alpha] - 2026-12-23

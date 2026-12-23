@@ -4,8 +4,25 @@
  * backup includes the motor-idle and RPM keys the audit needs.
  */
 import { describe, expect, it } from 'vitest';
+import { AutoDetectBlackboxParser, type ParseEvent } from '@pilottune/bb-parser';
+import { computeDspReport } from '@pilottune/dsp-engine';
 import { DEMO_RACE_BACKUP, DEMO_WHOOP_BACKUP, DEMO_WHOOP_STICK_JSON } from './demo-assets.js';
 import { DEMO_RACE_SEGMENTS, DEMO_WHOOP_QUESTIONNAIRE, decodeBase64, demoRaceLogBytes } from './demo.js';
+import { buildLogStreams } from '../lib/streams.js';
+
+async function* chunksOf(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+  for (let offset = 0; offset < bytes.length; offset += 4096) {
+    yield bytes.slice(offset, offset + 4096);
+  }
+}
+
+async function collectDemoEvents(): Promise<ParseEvent[]> {
+  const events: ParseEvent[] = [];
+  for await (const event of new AutoDetectBlackboxParser().parse(chunksOf(demoRaceLogBytes()))) {
+    events.push(event);
+  }
+  return events;
+}
 
 describe('one-click demo assets', () => {
   it('decodes the embedded binary log and keeps a Blackbox header', () => {
@@ -35,6 +52,35 @@ describe('one-click demo assets', () => {
       expect(segment.suggestedByHeuristic).toBe(false);
       expect(segment.endS).toBeGreaterThan(segment.startS);
     }
+  });
+
+  it('builds a real 2 kHz FFT with the motor and frame peaks', async () => {
+    const events = await collectDemoEvents();
+    const headerEvent = events.find(
+      (event): event is Extract<ParseEvent, { type: 'header' }> => event.type === 'header',
+    );
+    if (headerEvent === undefined) throw new Error('demo log has no header');
+    const batches = events
+      .filter((event): event is Extract<ParseEvent, { type: 'batch' }> => event.type === 'batch')
+      .map((event) => event.batch);
+    expect(batches.length).toBeGreaterThan(0);
+    const streams = buildLogStreams(batches, headerEvent.header);
+    expect(streams.gyro).not.toBeNull();
+    const report = computeDspReport({
+      group: 'all',
+      gyro: streams.gyro,
+      setpoint: streams.setpoint,
+      throttle: streams.throttle,
+      confirmedSegments: DEMO_RACE_SEGMENTS,
+    });
+    expect(report.fftFiltered).not.toBeNull();
+    expect(report.fftFiltered?.quality.status).not.toBe('disabled');
+    expect(report.fftFiltered?.sampleRateHz).toBe(2000);
+    const rollPeaks = report.fftFiltered?.axes.roll?.peaks ?? [];
+    expect(rollPeaks.length).toBeGreaterThan(0);
+    expect(rollPeaks.some((peak) => Math.abs(peak.frequencyHz - 240) <= 10)).toBe(true);
+    expect(rollPeaks.some((peak) => Math.abs(peak.frequencyHz - 350) <= 10)).toBe(true);
+    expect(report.stepResponse?.quality.status).toBe('ok');
   });
 
   it('Stick-First demo carries dshot_idle_value, RPM keys, and a 60 Hz capture', () => {

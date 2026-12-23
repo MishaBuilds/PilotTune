@@ -415,13 +415,13 @@ export function modernFieldLayout() {
  * `rxEvery` frames, first-order setpoint tracking, gyro follows setpoint
  * with noise, motors track throttle with a fixed trim, vbat slowly decays.
  */
-export function synthFrameValues(state, iteration, dtUs, rxEvery, rnd) {
+export function synthFrameValues(state, iteration, dtUs, rxEvery, rnd, options = {}) {
   const tS = (iteration * dtUs) / 1e6;
   if (iteration % rxEvery === 0) {
     state.rcRoll = Math.round((rnd() - 0.5) * 60);
     state.rcPitch = Math.round((rnd() - 0.5) * 60);
-    state.rcYaw = Math.round((rnd() - 0.5) * 40);
-    state.rcThrottle = throttlePlan(tS, rnd);
+    state.rcYaw = Math.round((rnd() - 0.5) * (options.rcYawRange ?? 40));
+    state.rcThrottle = throttlePlan(tS, rnd, options.postSettleThrottle);
   }
   const k = 0.35;
   state.spRoll = Math.round(state.spRoll + (state.rcRoll * 5 - state.spRoll) * k);
@@ -471,12 +471,12 @@ export function synthFrameValues(state, iteration, dtUs, rxEvery, rnd) {
 }
 
 /** Throttle plan (seconds): hover plateau, punch-out, cut, settle. */
-function throttlePlan(tS, rnd) {
+function throttlePlan(tS, rnd, postSettleThrottle = 1100) {
   if (tS < 0.7) return 1350 + Math.round((rnd() - 0.5) * 10);
   if (tS < 0.8) return 1350 + Math.round(((tS - 0.7) / 0.1) * 600);
   if (tS < 1.3) return 1950 + Math.round((rnd() - 0.5) * 8);
   if (tS < 1.4) return 1200;
-  return 1100;
+  return postSettleThrottle;
 }
 
 /** mulberry32 seeded PRNG (public domain), same as the text fixtures. */

@@ -13,6 +13,7 @@ import {
   type StoredSession,
 } from '../lib/fleet-db';
 import { buildProjectExport } from '../lib/session-record';
+import { buildWearDemoSessions } from '../lib/fleet-wear-demo';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
@@ -51,6 +52,43 @@ const compareResult = computed(() => {
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Relative bar width for the wear chart; zero-delta bars stay visible. */
+function deltaBarWidth(deltaDb: number | null): string {
+  const deltas = compareResult.value?.deltas ?? [];
+  let max = 0;
+  for (const delta of deltas) {
+    const value = Math.abs(delta.deltaDb ?? 0);
+    if (value > max) max = value;
+  }
+  if (deltaDb === null || max === 0) return '2%';
+  return `${Math.max(2, (100 * Math.abs(deltaDb)) / max).toFixed(1)}%`;
+}
+
+/** Seed IndexedDB with a fresh vs worn-bearing pair and open the comparison. */
+async function loadWearDemo(): Promise<void> {
+  let repo = repository.value;
+  if (repo === null) {
+    repo = await openFleetRepository();
+    repository.value = repo;
+  }
+  if (repo === null) {
+    dbState.value = 'unavailable';
+    errorText.value = 'IndexedDB is unavailable, so the wear demo cannot be saved.';
+    return;
+  }
+  dbState.value = 'ready';
+  await guarded(async () => {
+    const { quad, sessions } = buildWearDemoSessions(new Date().toISOString());
+    await repo.putQuad(quad);
+    for (const session of sessions) await repo.putSession(session);
+    await refresh();
+    selectedQuadId.value = quad.id;
+    compareQuadId.value = quad.id;
+    notice.value =
+      'Fleet wear demo loaded: fresh vs worn bearing (+12–18 dB around 350 Hz).';
+  });
 }
 
 async function refresh(): Promise<void> {
@@ -357,6 +395,12 @@ onMounted(() => {
         </template>
 
         <h3>Wear / noise comparison</h3>
+        <div class="row">
+          <button type="button" class="btn" @click="loadWearDemo">
+            Try Demo: Fleet Wear Compare
+          </button>
+          <span class="empty">Seeds one demo quad with a fresh and a worn-bearing session.</span>
+        </div>
         <label class="field field-narrow">
           <span>Compare latest two sessions of</span>
           <select v-model="compareQuadId">
@@ -381,7 +425,27 @@ onMounted(() => {
           <p v-if="compareResult.deltas.length === 0" class="empty">
             Insufficient FFT data in one of the sessions.
           </p>
-          <table v-else class="table">
+          <div
+            v-else
+            class="wear-chart"
+            role="img"
+            aria-label="Noise change by band and axis in dB, worn session minus fresh session"
+          >
+            <div v-for="(delta, index) in compareResult.deltas" :key="index" class="wear-row">
+              <span class="wear-label">{{ delta.label }} · {{ delta.axis }}</span>
+              <span class="wear-track">
+                <span
+                  class="wear-fill"
+                  :class="delta.status === 'warn' ? 'wear-warn' : delta.status === 'ok' ? 'wear-ok' : 'wear-none'"
+                  :style="{ width: deltaBarWidth(delta.deltaDb) }"
+                ></span>
+              </span>
+              <span class="wear-value">
+                {{ delta.deltaDb === null ? '—' : `${delta.deltaDb.toFixed(1)} dB` }}
+              </span>
+            </div>
+          </div>
+          <table v-if="compareResult.deltas.length > 0" class="table">
             <caption class="sr-only">Noise delta by band and axis</caption>
             <thead>
               <tr>

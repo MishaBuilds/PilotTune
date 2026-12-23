@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { AxisSpectrum, DspReport } from '@pilottune/dsp-engine';
+import { parseCliSettings } from '@pilottune/tuner-rules';
 import { statusChipClass, qualityText } from '../lib/format';
+import { buildFftMarkers, type FftMarker } from '../lib/fft-markers';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
@@ -47,6 +49,38 @@ function fMax(spectrum: AxisSpectrum | null): number {
   const f = spectrum.frequenciesHz;
   return f.length === 0 ? 0 : (f[f.length - 1] ?? 0);
 }
+
+/** Filter values actually present in the log headers or the loaded diff all. */
+const overlayValues = computed<Record<string, string>>(() => {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(store.logHeader?.rawHeaders ?? {})) {
+    out[key] = value;
+  }
+  if (store.backup !== null) {
+    for (const setting of parseCliSettings(store.backup)) {
+      out[setting.key] = setting.rawValue;
+    }
+  }
+  return out;
+});
+
+const markers = computed<readonly FftMarker[]>(() => buildFftMarkers(overlayValues.value));
+
+/** Markers that intersect the drawn band; a note has no geometry. */
+function visibleMarkers(spectrum: AxisSpectrum | null): readonly FftMarker[] {
+  const max = fMax(spectrum);
+  if (!(max > 0)) return [];
+  return markers.value.filter((marker) => marker.kind !== 'note' && marker.minHz < max);
+}
+
+function hzToX(hz: number, spectrum: AxisSpectrum | null): number {
+  const max = Math.max(1e-9, fMax(spectrum));
+  return 20 + (940 * Math.min(Math.max(0, hz), max)) / max;
+}
+
+function markerWidth(marker: FftMarker, spectrum: AxisSpectrum | null): number {
+  return Math.max(1, hzToX(marker.maxHz, spectrum) - hzToX(marker.minHz, spectrum));
+}
 </script>
 
 <template>
@@ -83,12 +117,36 @@ function fMax(spectrum: AxisSpectrum | null): number {
             viewBox="0 0 960 150"
             class="fft-svg"
             role="img"
-            :aria-label="`PSD ${axis} axis in dB over frequency in Hz, 0 to ${fMax(report.fftFiltered.axes[axis]).toFixed(0)} Hz`"
+            :aria-label="`PSD ${axis} axis in dB over frequency in Hz, 0 to ${fMax(report.fftFiltered.axes[axis]!).toFixed(0)} Hz`"
           >
             <text x="8" y="16" class="lane-label">{{ axis }} · PSD</text>
             <text x="920" y="16" text-anchor="end" class="axis-label">Hz →</text>
             <text x="8" y="126" class="axis-label">dB</text>
             <line x1="20" y1="120" x2="960" y2="120" class="axis-line" />
+            <g
+              v-for="marker in visibleMarkers(report.fftFiltered.axes[axis]!)"
+              :key="marker.id"
+              role="img"
+              :aria-label="marker.label"
+            >
+              <title>{{ marker.label }}</title>
+              <rect
+                v-if="marker.kind === 'zone'"
+                :x="hzToX(marker.minHz, report.fftFiltered.axes[axis]!)"
+                y="20"
+                :width="markerWidth(marker, report.fftFiltered.axes[axis]!)"
+                height="100"
+                class="fft-zone"
+              />
+              <line
+                v-else
+                :x1="hzToX(marker.minHz, report.fftFiltered.axes[axis]!)"
+                y1="20"
+                :x2="hzToX(marker.minHz, report.fftFiltered.axes[axis]!)"
+                y2="120"
+                class="fft-marker-line"
+              />
+            </g>
             <polyline
               v-if="report.fftFiltered.axes[axis] !== null"
               :points="psdPath(report.fftFiltered.axes[axis]!)"
@@ -96,16 +154,23 @@ function fMax(spectrum: AxisSpectrum | null): number {
             />
             <text x="20" y="142" class="axis-label">0</text>
             <text x="490" y="142" text-anchor="middle" class="axis-label">
-              {{ (fMax(report.fftFiltered.axes[axis]) / 2).toFixed(0) }}
+              {{ (fMax(report.fftFiltered.axes[axis]!) / 2).toFixed(0) }}
             </text>
             <text x="940" y="142" text-anchor="end" class="axis-label">
-              {{ fMax(report.fftFiltered.axes[axis]).toFixed(0) }}
+              {{ fMax(report.fftFiltered.axes[axis]!).toFixed(0) }}
             </text>
           </svg>
           <p class="chart-caption">
             PSD per axis: frequency in Hz on the horizontal axis, magnitude in dB (log-scaled
             frequency). Peak chips below list Hz and prominence in dB.
           </p>
+
+          <ul v-if="markers.length > 0" class="fft-legend" aria-label="Filter and RPM overlays">
+            <li v-for="marker in markers" :key="marker.id">
+              <span class="fft-legend-swatch" :class="marker.kind" aria-hidden="true"></span>
+              {{ marker.label }}
+            </li>
+          </ul>
 
           <table class="table">
             <thead>

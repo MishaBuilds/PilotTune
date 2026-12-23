@@ -4,7 +4,7 @@
  * - `apps/web/src/demo/demo-assets.ts`
  *
  * Contents (all synthetic, seeded, Apache-2.0, no real pilot data):
- * - a compact binary `.bbl` (BF 2026.12-style headers, 2.4 s at 1 kHz,
+ * - a compact binary `.bbl` (BF 2026.12-style headers, 2.3 s at 2 kHz,
  *   encoded by the PR-6 clean-room encoder in `binary-lib.mjs`);
  * - the paired `diff all` whose craft/build/git identity matches the binary
  *   header exactly (the same-session gate must verify);
@@ -38,10 +38,45 @@ const IDENTITY = {
   gitHash: 'a1b2c3d',
 };
 
-const FRAME_COUNT = 2400;
-const DT_US = 1000; // 1 kHz -> 2.4 s
-const RX_EVERY = 8; // 125 Hz RX plateaus
-const I_INTERVAL = 32;
+const FRAME_COUNT = 4600;
+const DT_US = 500; // 2 kHz -> 2.3 s
+const RX_EVERY = 16; // 125 Hz RX plateaus
+const I_INTERVAL = 64;
+const MOTOR_HZ = 240;
+const FRAME_RESONANCE_HZ = 350;
+
+/**
+ * Demo flight synthesis on top of the shared frame plan: a lagging gyro that
+ * follows the setpoint plus a motor harmonic and a weak frame resonance, so
+ * the Welch FFT and the step response show real, visible structure.
+ */
+function demoSynthFrameValues(state, iteration, dtUs, rxEvery, rnd) {
+  const values = synthFrameValues(state, iteration, dtUs, rxEvery, rnd, {
+    postSettleThrottle: 1250,
+    rcYawRange: 80,
+  });
+  const tS = (iteration * dtUs) / 1e6;
+  const throttle = values['rcCommand[3]'];
+  const motorHz = MOTOR_HZ + (throttle - 1350) * 0.01;
+  const motorAmp = 34 + Math.max(0, throttle - 1000) * 0.04;
+  const frameAmp = 14;
+  const lag = 0.12;
+  state.gyroRoll = (state.gyroRoll ?? 0) + (state.spRoll - (state.gyroRoll ?? 0)) * lag;
+  state.gyroPitch = (state.gyroPitch ?? 0) + (state.spPitch - (state.gyroPitch ?? 0)) * lag;
+  state.gyroYaw = (state.gyroYaw ?? 0) + (state.spYaw - (state.gyroYaw ?? 0)) * lag;
+  const tone = (hz, phase) => Math.sin(2 * Math.PI * hz * tS + phase);
+  const noise = () => (rnd() - 0.5) * 6;
+  values['gyroADC[0]'] = Math.round(
+    state.gyroRoll + motorAmp * tone(motorHz, 0) + frameAmp * tone(FRAME_RESONANCE_HZ, 0.4) + noise(),
+  );
+  values['gyroADC[1]'] = Math.round(
+    state.gyroPitch + motorAmp * tone(motorHz, 1.1) + frameAmp * tone(FRAME_RESONANCE_HZ, 1.7) + noise(),
+  );
+  values['gyroADC[2]'] = Math.round(
+    state.gyroYaw + motorAmp * 0.6 * tone(motorHz, 2.3) + frameAmp * 0.5 * tone(FRAME_RESONANCE_HZ, 2.9) + noise(),
+  );
+  return values;
+}
 
 const scaleHeaders = [
   'H Log format:PilotTune-SYNTH-1',
@@ -60,8 +95,49 @@ const slowFrameHeaders = [
   'H Field S encoding:1',
 ];
 
+const KEPT_FIELDS = new Set([
+  'loopIteration',
+  'time',
+  'rcCommand[0]',
+  'rcCommand[1]',
+  'rcCommand[2]',
+  'rcCommand[3]',
+  'setpoint[0]',
+  'setpoint[1]',
+  'setpoint[2]',
+  'gyroADC[0]',
+  'gyroADC[1]',
+  'gyroADC[2]',
+  'motor[0]',
+  'motor[1]',
+  'motor[2]',
+  'motor[3]',
+  'vbatLatest',
+]);
+
+/**
+ * The demo log keeps only the fields the analysis pipeline reads (rc, setpoint,
+ * gyro, motors, vbat). Dropping the unused PID columns keeps the embedded
+ * bundle small without changing any FFT, step-response or health input.
+ */
+function compactFieldLayout() {
+  const full = modernFieldLayout();
+  const indexes = full.fields
+    .map((field, index) => (KEPT_FIELDS.has(field.name) ? index : -1))
+    .filter((index) => index >= 0);
+  const pick = (values) => indexes.map((index) => values[index]);
+  return {
+    fields: pick(full.fields),
+    iSigned: pick(full.iSigned),
+    iPredictors: pick(full.iPredictors),
+    iEncodings: pick(full.iEncodings),
+    pPredictors: pick(full.pPredictors),
+    pEncodings: pick(full.pEncodings),
+  };
+}
+
 function encodeRaceLog() {
-  const layout = modernFieldLayout();
+  const layout = compactFieldLayout();
   const session = new BinaryLogSession({
     fields: layout.fields,
     iPredictors: layout.iPredictors,
@@ -108,7 +184,18 @@ function encodeRaceLog() {
     ...scaleHeaders,
   ];
   const rnd = mulberry32(7312026);
-  const state = { rcRoll: 0, rcPitch: 0, rcYaw: 0, rcThrottle: 1350, spRoll: 0, spPitch: 0, spYaw: 0 };
+  const state = {
+    rcRoll: 0,
+    rcPitch: 0,
+    rcYaw: 0,
+    rcThrottle: 1350,
+    spRoll: 0,
+    spPitch: 0,
+    spYaw: 0,
+    gyroRoll: 0,
+    gyroPitch: 0,
+    gyroYaw: 0,
+  };
   const bytes = [];
   for (const line of headerLines({
     extraHeaders,
@@ -124,7 +211,7 @@ function encodeRaceLog() {
   const order = layout.fields.map((f) => f.name);
   for (let iteration = 0; iteration < FRAME_COUNT; iteration++) {
     const type = iteration % I_INTERVAL === 0 ? 'I' : 'P';
-    const values = synthFrameValues(state, iteration, DT_US, RX_EVERY, rnd);
+    const values = demoSynthFrameValues(state, iteration, DT_US, RX_EVERY, rnd);
     const row = order.map((name) => values[name]);
     bytes.push(type === 'I' ? 0x49 : 0x50, ...session.encodeMainFrame(type, row));
     if (iteration === Math.floor(FRAME_COUNT / 3)) bytes.push(0x53, ...writeUnsignedVB(1));
@@ -151,6 +238,12 @@ set d_max_pitch = 32
 set d_max_yaw = 28
 set rpm_filter_lpf_hz = 150
 set rpm_filter_harmonics = 3
+set rpm_filter_min_hz = 100
+set rpm_filter_max_hz = 600
+set dyn_notch_count = 2
+set dyn_notch_min_hz = 120
+set dyn_notch_max_hz = 450
+set gyro_lpf1_static_hz = 500
 set dshot_bidir = ON
 set feedforward = 0
 set feedforward_jitter_factor = 8
