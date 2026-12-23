@@ -15,6 +15,7 @@
   "dependencies": {
     "@pilottune/bb-parser": "workspace:*",
     "@pilottune/dsp-engine": "workspace:*",
+    "@pilottune/fc-client": "workspace:*",
     "@pilottune/stick-capture": "workspace:*",
     "@pilottune/tuner-rules": "workspace:*",
     "pinia": "4.1.1",

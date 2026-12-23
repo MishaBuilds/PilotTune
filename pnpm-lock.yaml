@@ -221,6 +221,9 @@ importers:
       '@pilottune/dsp-engine':
         specifier: workspace:*
         version: link:../../packages/dsp-engine
+      '@pilottune/fc-client':
+        specifier: workspace:*
+        version: link:../../packages/fc-client
       '@pilottune/stick-capture':
         specifier: workspace:*
         version: link:../../packages/stick-capture

@@ -1,7 +1,7 @@
 /**
- * Offline and boundary assertions: `@pilottune/fc-client` must stay absent
- * from the app's dependencies (v0.2 stub, no v0.1 runtime import path), and
- * no test here performs network calls.
+ * Offline and boundary assertions: `@pilottune/fc-client` is a v0.2
+ * workspace dependency used only by the explicit, optional WebSerial panel.
+ * No test here performs network calls.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +15,7 @@ const packageJson = JSON.parse(
 };
 
 describe('apps/web dependency boundary', () => {
-  it('has no fc-client dependency', () => {
-    expect(packageJson.dependencies?.['@pilottune/fc-client']).toBeUndefined();
-    expect(packageJson.devDependencies?.['@pilottune/fc-client']).toBeUndefined();
+  it('takes fc-client from the workspace for the optional v0.2 panel', () => {
+    expect(packageJson.dependencies?.['@pilottune/fc-client']).toBe('workspace:*');
   });
 });
