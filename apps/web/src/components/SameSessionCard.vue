@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { IdentityFieldCheck } from '@pilottune/tuner-rules';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 const statusClass = computed(() => {
   const status = store.sameSession?.status ?? null;
@@ -42,7 +44,7 @@ function matchText(match: boolean | null): string {
 <template>
   <section class="panel" aria-labelledby="same-session-title">
     <div class="panel-head">
-      <h2 id="same-session-title">Same-session gate</h2>
+      <h2 id="same-session-title">{{ t('panel.sameSession') }}</h2>
       <span v-if="store.sameSession !== null" :class="statusClass">{{ store.sameSession.status }}</span>
     </div>
 

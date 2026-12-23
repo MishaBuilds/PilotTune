@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import type { TuneMode } from '@pilottune/tuner-rules';
 import BackupPanel from './components/BackupPanel.vue';
 import ConductorPanel from './components/ConductorPanel.vue';
@@ -16,18 +16,32 @@ import PilotMetricsPanel from './components/PilotMetricsPanel.vue';
 import PlanPanel from './components/PlanPanel.vue';
 import PowerPanel from './components/PowerPanel.vue';
 import SameSessionCard from './components/SameSessionCard.vue';
+import ShareCardPanel from './components/ShareCardPanel.vue';
 import StepResponsePanel from './components/StepResponsePanel.vue';
 import StickFirstPanel from './components/StickFirstPanel.vue';
 import TimelinePanel from './components/TimelinePanel.vue';
 import TrainerPanel from './components/TrainerPanel.vue';
+import { readShareHash, type ShareDecodeResult } from './lib/config-card';
 import { downloadTextFile } from './lib/clipboard';
+import { useI18n } from './lib/i18n';
+import { useAppStore } from './stores/app';
 import { useSessionStore } from './stores/session';
 
 const store = useSessionStore();
+const appStore = useAppStore();
+const { t, locale, toggleLocale } = useI18n();
 
 const cameraOpen = ref(false);
 const privacyNotice = ref<string | null>(null);
 const importMessage = computed(() => store.importError);
+
+/** A #share= link found on load: shown as a banner, never applied silently. */
+const shareLink = ref<ShareDecodeResult | null>(null);
+const shareConfig = computed(() => (shareLink.value?.ok === true ? shareLink.value.config : null));
+
+onMounted(() => {
+  shareLink.value = readShareHash(window.location.hash);
+});
 
 function setMode(event: Event): void {
   store.setMode((event.target as HTMLSelectElement).value as TuneMode);
@@ -46,23 +60,56 @@ function onImportFile(event: Event): void {
   if (file !== undefined) void store.importProjectFile(file);
   input.value = '';
 }
+
+function dismissShare(): void {
+  shareLink.value = null;
+  try {
+    history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  } catch {
+    // A sandboxed document may forbid history writes; hiding is enough.
+  }
+}
+
+function loadShareIntoPreview(): void {
+  if (shareConfig.value === null) return;
+  appStore.setShareConfig(shareConfig.value);
+  document.getElementById('share-card')?.scrollIntoView({ block: 'start' });
+}
+
+function sendShareToDna(): void {
+  if (shareConfig.value === null) return;
+  appStore.sendToDna(shareConfig.value);
+  dismissShare();
+}
 </script>
 
 <template>
   <div class="shell">
     <header class="topbar">
-      <a class="wordmark" href="#top" aria-label="PilotTune home">PilotTune</a>
-      <nav class="topbar-controls" aria-label="Mode and session">
+      <a class="wordmark" href="#top" :aria-label="t('app.home')">PilotTune</a>
+      <nav class="topbar-controls" :aria-label="t('app.mode')">
         <label class="field field-narrow">
-          <span class="sr-only">Mode</span>
+          <span class="sr-only">{{ t('app.mode') }}</span>
           <select :value="store.mode" @change="setMode">
-            <option value="full-loop">Full Loop</option>
-            <option value="stick-first">Stick-First / Whoop</option>
+            <option value="full-loop">{{ t('app.modeFullLoop') }}</option>
+            <option value="stick-first">{{ t('app.modeStickFirst') }}</option>
           </select>
         </label>
-        <button type="button" class="btn btn-quiet" @click="onExport">Export session</button>
+        <button
+          type="button"
+          class="btn btn-quiet locale-toggle"
+          :aria-label="locale === 'en' ? t('app.languageToRu') : t('app.languageToEn')"
+          @click="toggleLocale()"
+        >
+          <span :class="{ 'locale-active': locale === 'en' }">EN</span>
+          <span aria-hidden="true">/</span>
+          <span :class="{ 'locale-active': locale === 'ru' }">RU</span>
+        </button>
+        <button type="button" class="btn btn-quiet" @click="onExport">
+          {{ t('app.exportSession') }}
+        </button>
         <label class="btn btn-quiet">
-          Import project
+          {{ t('app.importProject') }}
           <input type="file" accept=".json,application/json" hidden @change="onImportFile" />
         </label>
       </nav>
@@ -70,12 +117,55 @@ function onImportFile(event: Event): void {
 
     <main id="top">
       <section class="hero hero-compact" aria-labelledby="hero-title">
-        <p class="eyebrow">Local-first FPV tuning workbench</p>
-        <h1 id="hero-title" class="hero-compact-title">Tune what you actually fly.</h1>
-        <p class="lede">
-          Files stay on this device. No account, no upload, no server. Every proposed change
-          carries its evidence, and a rollback block restores the exact old values.
-        </p>
+        <p class="eyebrow">{{ t('app.eyebrow') }}</p>
+        <h1 id="hero-title" class="hero-compact-title">{{ t('app.title') }}</h1>
+        <p class="lede">{{ t('app.lede') }}</p>
+      </section>
+
+      <section
+        v-if="shareLink !== null"
+        class="share-banner"
+        :class="shareLink.ok ? 'alert alert-caution' : 'alert alert-error'"
+        role="status"
+        aria-live="polite"
+      >
+        <template v-if="shareLink.ok">
+          <strong>{{ t('share.bannerTitle') }}</strong>
+          <p class="share-banner-summary">
+            {{
+              t('share.bannerSummary', {
+                craftClass: shareLink.config.craftClass,
+                version: shareLink.config.bfVersion,
+                angle:
+                  shareLink.config.cameraAngleDeg === null
+                    ? t('share.unknown')
+                    : t('share.degrees', { deg: shareLink.config.cameraAngleDeg }),
+                rates:
+                  shareLink.config.rates === null
+                    ? t('share.bannerNoRates')
+                    : t('share.bannerRates'),
+                deltas: shareLink.config.deltas.length,
+              })
+            }}
+          </p>
+          <div class="row">
+            <button type="button" class="btn" @click="loadShareIntoPreview">
+              {{ t('share.bannerLoad') }}
+            </button>
+            <button type="button" class="btn btn-quiet" @click="sendShareToDna">
+              {{ t('share.bannerToDna') }}
+            </button>
+            <button type="button" class="btn btn-quiet" @click="dismissShare">
+              {{ t('share.bannerDismiss') }}
+            </button>
+          </div>
+        </template>
+        <template v-else>
+          <p>{{ t('share.bannerInvalid', { message: shareLink.message }) }}</p>
+          <button type="button" class="btn btn-quiet" @click="dismissShare">
+            {{ t('share.bannerDismiss') }}
+          </button>
+        </template>
       </section>
 
       <DemoLauncher />
@@ -88,12 +178,15 @@ function onImportFile(event: Event): void {
         {{ privacyNotice }}
       </p>
       <p v-if="importMessage !== null" class="alert alert-error" role="alert">
-        Import rejected: {{ importMessage }} Current state is unchanged.
+        {{ t('app.importRejected', { message: importMessage }) }}
       </p>
       <p v-else-if="store.importedProject !== null" class="alert alert-caution" role="status">
-        Imported project with {{ store.importedProject.sessions.length }} session(s)
-        (schemaVersion {{ store.importedProject.schemaVersion }}). The working state above is
-        unchanged; the imported file is validated read-only evidence.
+        {{
+          t('app.importedProject', {
+            count: store.importedProject.sessions.length,
+            schema: store.importedProject.schemaVersion,
+          })
+        }}
       </p>
 
       <BackupPanel />
@@ -113,13 +206,16 @@ function onImportFile(event: Event): void {
           <HealthPanel source="full-loop" />
           <label v-if="!cameraOpen" class="row">
             <button type="button" class="btn btn-quiet" @click="cameraOpen = true">
-              Camera angle override
+              {{ t('app.cameraOverride') }}
             </button>
           </label>
           <label v-else class="field field-narrow">
             <span>
-              Camera angle (deg, 0 valid; backup value:
-              {{ store.cameraAngleFromBackup ?? 'absent' }})
+              {{
+                t('app.cameraAngle', {
+                  value: store.cameraAngleFromBackup ?? t('app.cameraAbsent'),
+                })
+              }}
             </span>
             <input
               v-model="store.cameraAngleInput"
@@ -127,7 +223,7 @@ function onImportFile(event: Event): void {
               min="0"
               max="90"
               step="1"
-              placeholder="use backup value"
+              :placeholder="t('app.cameraPlaceholder')"
             />
           </label>
         </template>
@@ -144,13 +240,14 @@ function onImportFile(event: Event): void {
       <DnaTransferPanel />
       <MigrationPanel />
       <PlanPanel />
+      <ShareCardPanel />
       <FleetPanel />
     </main>
 
     <footer class="footer">
-      <span>Apache-2.0</span>
-      <span>Runs in your browser</span>
-      <span>Clean-room implementation</span>
+      <span>{{ t('app.footerLicense') }}</span>
+      <span>{{ t('app.footerBrowser') }}</span>
+      <span>{{ t('app.footerCleanRoom') }}</span>
     </footer>
   </div>
 </template>

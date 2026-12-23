@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 const durationS = computed(() => {
   const summary = store.logSummary;
@@ -66,7 +68,7 @@ function onFile(event: Event): void {
 <template>
   <section class="panel" aria-labelledby="log-title">
     <div class="panel-head">
-      <h2 id="log-title">2. Blackbox log (.bbl / .bfl)</h2>
+      <h2 id="log-title">{{ t('panel.log') }}</h2>
       <span v-if="store.parseState === 'parsing'" class="chip chip-caution">parsing…</span>
     </div>
 

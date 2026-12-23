@@ -2,9 +2,11 @@
 import { computed } from 'vue';
 import type { StepResponseAxis } from '@pilottune/dsp-engine';
 import { formatValue, qualityText, statusChipClass } from '../lib/format';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 const step = computed(() => {
   const found = store.dspReports.find((report) => report.group === 'all');
@@ -22,7 +24,7 @@ function axisOf(axis: AxisId): StepResponseAxis | null {
 <template>
   <section class="panel" aria-labelledby="step-title">
     <div class="panel-head">
-      <h2 id="step-title">Step response</h2>
+      <h2 id="step-title">{{ t('panel.stepResponse') }}</h2>
     </div>
 
     <div class="panel-body">

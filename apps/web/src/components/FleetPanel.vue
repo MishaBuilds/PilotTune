@@ -14,9 +14,11 @@ import {
 } from '../lib/fleet-db';
 import { buildProjectExport } from '../lib/session-record';
 import { buildWearDemoSessions } from '../lib/fleet-wear-demo';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 const repository = ref<FleetRepository | null>(null);
 const dbState = ref<'loading' | 'ready' | 'unavailable'>('loading');
@@ -256,7 +258,7 @@ onMounted(() => {
 <template>
   <section class="panel" aria-labelledby="fleet-title">
     <div class="panel-head">
-      <h2 id="fleet-title">Fleet history (local)</h2>
+      <h2 id="fleet-title">{{ t('panel.fleet') }}</h2>
       <span class="chip chip-caution">IndexedDB · stays on this device</span>
     </div>
 

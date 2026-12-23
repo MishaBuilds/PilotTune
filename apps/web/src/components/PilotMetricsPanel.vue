@@ -2,9 +2,11 @@
 import { computed } from 'vue';
 import type { PilotMetrics } from '@pilottune/stick-capture';
 import { formatHz, formatValue, qualityText, statusChipClass } from '../lib/format';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 const props = defineProps<{
   /** 'full-loop' reads the worker metrics; 'stick-first' reads capture metrics. */
@@ -45,7 +47,7 @@ const barHeights = computed(() => {
 <template>
   <section class="panel" aria-labelledby="metrics-title">
     <div class="panel-head">
-      <h2 id="metrics-title">Pilot metrics</h2>
+      <h2 id="metrics-title">{{ t('panel.pilotMetrics') }}</h2>
       <span v-if="metrics !== null" class="chip">
         input: {{ metrics.inputSource }} · {{ formatHz(metrics.timebase.effectiveRxRateHz) }} RX
       </span>

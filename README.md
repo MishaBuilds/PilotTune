@@ -2,7 +2,7 @@
 
 Local-first Betaflight tuning workbench for FPV pilots. PilotTune reads a `diff all` backup, Blackbox logs (`.bbl` / `.bfl`), and stick input to produce explainable tuning steps with a copyable CLI block and rollback block. Everything runs in your browser — no backend, no account, no upload.
 
-> **Status: `v0.1.0-alpha` released; `v0.2.0-alpha` in progress (PR-9…PR-11).** Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. v0.2 adds an **experimental** WebSerial MSP/CLI panel (mock-tested only, never validated on a real FC) and a local IndexedDB fleet history with FFT wear comparison. The default FC path is still manual: paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures and four real BF 4.5.2 logs; real hardware validation is still pending (`V-3`, `V-5`, `V-7`, `V-8`).
+> **Status: `v0.1.0-alpha` released; `v0.2.0-alpha` feature-complete (PR-0 → PR-20).** Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. v0.2 adds an **experimental** WebSerial MSP/CLI panel (mock-tested only, never validated on a real FC), a local IndexedDB fleet history with FFT wear comparison, a `diff all` migration wizard, power-sag diagnostics, Pilot DNA transfer, an offline Field Conductor, a 2D Stick Trainer, an **EN/RU** interface, and a shareable Team Config Card (PNG + compact `#share=` link). The default FC path is still manual: paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures and four real BF 4.5.2 logs; real BF 2025.12 / 2026.12 logs, a real TinyWhoop log, and real hardware validation (`V-3`, `V-5`, `V-7`, `V-8`) are still awaited.
 
 ## Trying it instantly
 
@@ -84,6 +84,8 @@ Files never leave the device. No telemetry, no analytics, no remote fonts or CDN
 - Built-in **migration wizard** for `diff all`: BF 4.5 → 2025.12 / 2026.12+ with profile-aware D-term value moves (never zeroes an active D), confirmed renames, and manual-review flags. It prints a commented CLI script; it never saves.
 - **Power & battery sag** diagnostics: `vbat` vs throttle bins, pack/cell minimum and sag, an explicit cell-count estimate, and advisory TPA / sag-compensation hints. Internal resistance stays unavailable when the log has no verified current channel. Stick-First adds review-only **1S TinyWhoop presets** (LiHV/LiPo chemistry, 65/75/85 mm frames) that never overwrite your backup.
 - **Pilot DNA transfer**: carry Actual Rates between quad classes and camera angles with an explicit blend and scale, source-vs-target SVG curves, a before/after table, and a portable `PilotDnaV1` JSON. Tilt geometry is `[VERIFY] V-7`.
+- **EN/RU interface**: a typed zero-dependency i18n layer (a missing Russian key is a TypeScript error), a header `EN / RU` toggle, `localStorage` persistence with a private-mode fallback, `navigator.language` auto-detection, and `<html lang>` updates. Betaflight CLI names, reason codes, and units stay in Latin.
+- **Shareable Team Config Card**: a 1200×630 PNG card (craft, firmware, camera angle, Actual Rates table and curves, health badge, up to six selected deltas, `No raw .bbl included`) plus a compact `#share=` link. The link carries only small validated fields (no raw `.bbl`, no raw `diff all`), has a hard size limit, and strict decode validation. Opening a valid link shows a preview banner that applies nothing until you choose to load it into the preview or send it to DNA Transfer.
 
 Still out of scope: reading Betaflight Autotune/chirp data, audio test pack, LLM adapter, and `SharedArrayBuffer`.
 
@@ -130,6 +132,15 @@ Open research items are tracked as `[VERIFY]` in the PRD and related documents. 
 | PR-9 | v0.1 polish, `v0.1.0-alpha` GitHub Release, announcement drafts |
 | PR-10 | `fc-client`: experimental WebSerial MSP v1 + guarded CLI, mock tests, optional web panel |
 | PR-11 | `apps/web`: IndexedDB fleet history and FFT wear comparison |
+| PR-12 | `apps/web`: 2 kHz FFT demo, filter/RPM overlays, fleet wear demo |
+| PR-13 | `apps/web`: multi-session picker, selective CLI checkboxes, human reason cards |
+| PR-14 | `apps/web`: Actual Rates and throttle-curve visualizer with MDI heatmap |
+| PR-15 | `tuner-rules` + `apps/web`: BF 4.5 → 2025.12 / 2026.12+ `diff all` migration wizard |
+| PR-16 | `dsp-engine` + `apps/web`: power-sag diagnostics and 1S TinyWhoop presets |
+| PR-17 | `stick-capture` + `apps/web`: Pilot DNA rate transfer across classes and camera angles |
+| PR-18 | `apps/web`: offline audio Field Conductor for the 8-maneuver test pack |
+| PR-19 | `apps/web`: in-browser 2D stick calibration mini-trainer |
+| PR-20 | `apps/web`: EN/RU i18n and the shareable Team Config Card (PNG + `#share=` link) |
 
 ## License and clean-room policy
 

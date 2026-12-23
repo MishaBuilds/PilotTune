@@ -1,22 +1,22 @@
 <script setup lang="ts">
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 </script>
 
 <template>
   <section class="panel demo-panel" aria-labelledby="demo-title">
     <div class="panel-head">
-      <h2 id="demo-title">Try it now</h2>
+      <h2 id="demo-title">{{ t('demo.title') }}</h2>
       <span v-if="store.demoBusy !== null" class="chip chip-caution" role="status">
-        loading demo…
+        {{ t('demo.loading') }}
       </span>
     </div>
 
     <div class="panel-body">
-      <p class="empty demo-lede">
-        No files needed. Both demos use synthetic, seeded data generated in the repository.
-      </p>
+      <p class="empty demo-lede">{{ t('demo.lede') }}</p>
       <div class="row">
         <button
           type="button"
@@ -24,7 +24,7 @@ const store = useSessionStore();
           :disabled="store.demoBusy !== null"
           @click="store.loadRaceDemo()"
         >
-          Try Demo: 5" Race (BF 2026.12 binary .bbl)
+          {{ t('demo.race') }}
         </button>
         <button
           type="button"
@@ -32,7 +32,7 @@ const store = useSessionStore();
           :disabled="store.demoBusy !== null"
           @click="store.loadWhoopDemo()"
         >
-          Try Demo: 1S TinyWhoop (Stick-First BF 4.5)
+          {{ t('demo.whoop') }}
         </button>
       </div>
 

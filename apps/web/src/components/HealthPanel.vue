@@ -3,9 +3,11 @@ import { computed } from 'vue';
 import type { MechanicalHealthReport } from '@pilottune/dsp-engine';
 import { stickFirstHealthReport } from '@pilottune/tuner-rules';
 import { statusChipClass } from '../lib/format';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 const props = defineProps<{ source: 'full-loop' | 'stick-first' }>();
 
@@ -20,7 +22,7 @@ const report = computed<MechanicalHealthReport | null>(() => {
 <template>
   <section class="panel" aria-labelledby="health-title">
     <div class="panel-head">
-      <h2 id="health-title">Mechanical health</h2>
+      <h2 id="health-title">{{ t('panel.health') }}</h2>
       <span v-if="report !== null" :class="statusChipClass(report.status)">{{ report.status }}</span>
     </div>
 

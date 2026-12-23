@@ -4,9 +4,11 @@ import type { AxisSpectrum, DspReport } from '@pilottune/dsp-engine';
 import { parseCliSettings } from '@pilottune/tuner-rules';
 import { statusChipClass, qualityText } from '../lib/format';
 import { buildFftMarkers, type FftMarker } from '../lib/fft-markers';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 type GroupId = 'all' | 'hover' | 'punch-outs' | 'split-s';
 const GROUPS: readonly GroupId[] = ['all', 'hover', 'punch-outs', 'split-s'];
@@ -86,7 +88,7 @@ function markerWidth(marker: FftMarker, spectrum: AxisSpectrum | null): number {
 <template>
   <section class="panel" aria-labelledby="fft-title">
     <div class="panel-head">
-      <h2 id="fft-title">FFT (filtered gyro)</h2>
+      <h2 id="fft-title">{{ t('panel.fft') }}</h2>
       <label class="field field-narrow">
         <span>Group</span>
         <select v-model="group">

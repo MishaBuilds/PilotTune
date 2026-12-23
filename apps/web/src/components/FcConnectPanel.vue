@@ -10,9 +10,11 @@ import {
 } from '@pilottune/fc-client';
 import { cliBlockText, rollbackBlockText } from '../lib/cli-text';
 import { setCommandsFromCliBlock } from '../lib/fc-cli';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 // WebSerial is not in lib.dom yet; the client only needs this structural shape.
 const navigatorLike = (
@@ -170,7 +172,7 @@ async function save(): Promise<void> {
 <template>
   <section class="panel" aria-labelledby="fc-title">
     <div class="panel-head">
-      <h2 id="fc-title">Connect FC (WebSerial)</h2>
+      <h2 id="fc-title">{{ t('panel.fcConnect') }}</h2>
       <span class="chip chip-caution">experimental / untested on real FC</span>
     </div>
 

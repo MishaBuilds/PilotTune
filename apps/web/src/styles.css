@@ -1293,3 +1293,44 @@ canvas {
     flex: 1 1 auto;
   }
 }
+
+/* PR-20: EN/RU i18n and the shareable team config card */
+.locale-toggle {
+  gap: 4px;
+}
+
+.locale-toggle .locale-active {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.share-banner {
+  margin: 0 0 18px;
+}
+
+.share-banner-summary {
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.share-canvas-wrap {
+  width: 100%;
+  margin: 10px 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0f141b;
+}
+
+.share-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 720px) {
+  .share-panel .row .btn {
+    flex: 1 1 auto;
+  }
+}

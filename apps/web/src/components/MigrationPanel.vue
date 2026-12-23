@@ -7,8 +7,11 @@
 import { computed, ref } from 'vue';
 import { migrateDiffAll, type MigrationEntry } from '@pilottune/tuner-rules';
 import { copyText } from '../lib/clipboard';
+import { useI18n } from '../lib/i18n';
 
 type TargetFamily = '2025.12' | '2026.12+';
+
+const { t } = useI18n();
 
 interface MigrationTable {
   readonly id: string;
@@ -106,7 +109,7 @@ async function copyCli(): Promise<void> {
 <template>
   <section class="panel" aria-labelledby="migration-title">
     <div class="panel-head">
-      <h2 id="migration-title">Migration: BF 4.5 → 2025.12 / 2026.12</h2>
+      <h2 id="migration-title">{{ t('panel.migration') }}</h2>
       <span class="chip">diff all in, CLI out</span>
     </div>
 

@@ -6,7 +6,7 @@
  * camera angles with an explicit, editable blend and scale, never hidden
  * class magic. The camera-angle geometry is [VERIFY] V-7.
  */
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   actualRateDps,
   createPilotDna,
@@ -19,10 +19,14 @@ import {
   type DroneClass,
 } from '@pilottune/stick-capture';
 import { copyText, downloadTextFile } from '../lib/clipboard';
+import { useI18n } from '../lib/i18n';
 import { RATE_AXES, ratePreviewCliLines, readRatesCli } from '../lib/rates';
+import { useAppStore } from '../stores/app';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const appStore = useAppStore();
+const { t } = useI18n();
 
 interface Preset {
   readonly id: string;
@@ -70,6 +74,42 @@ const transferResult = computed(() =>
     centerScale: centerScale.value,
     maxScale: maxScale.value,
   }),
+);
+
+function asDroneClass(value: string): DroneClass | null {
+  return value === '5-inch-racing' || value === '5-inch-freestyle' || value === 'tinywhoop-1s'
+    ? value
+    : null;
+}
+
+// A #share= card handed over from the share banner. It only fills the source
+// fields; the backup, plan and target stay untouched until the pilot acts.
+watch(
+  () => appStore.pendingDnaConfig,
+  () => {
+    const config = appStore.consumeDnaConfig();
+    if (config === null) return;
+    const droneClass = asDroneClass(config.craftClass);
+    if (droneClass !== null) sourceClass.value = droneClass;
+    if (config.cameraAngleDeg !== null) sourceAngle.value = config.cameraAngleDeg;
+    sourcePreset.value = 'custom';
+    if (config.rates === null) {
+      notice.value = t('share.dnaNoRates');
+      return;
+    }
+    const axis = (values: { center: number; max: number; expo: number }): DnaAxisRates => ({
+      rcRate: values.center / 10,
+      srate: values.max / 10,
+      expo: values.expo,
+    });
+    sourceRates.value = {
+      roll: axis(config.rates.roll),
+      pitch: axis(config.rates.pitch),
+      yaw: axis(config.rates.yaw),
+    };
+    ratesOrigin.value = 'imported';
+    notice.value = t('share.dnaLoaded');
+  },
 );
 
 function presetById(id: string): Preset | undefined {
@@ -271,7 +311,7 @@ function onRange(field: 'blend' | 'center' | 'max', event: Event): void {
 <template>
   <section class="panel" aria-labelledby="dna-title">
     <div class="panel-head">
-      <h2 id="dna-title">Pilot DNA transfer</h2>
+      <h2 id="dna-title">{{ t('panel.dna') }}</h2>
       <span class="chip">{{ ratesOrigin === 'session' ? 'session rates' : ratesOrigin === 'imported' ? 'imported DNA' : 'example rates' }}</span>
     </div>
 

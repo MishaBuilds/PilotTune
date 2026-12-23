@@ -16,6 +16,9 @@ import {
 } from '../lib/conductor';
 import { ConductorSound, type SoundMode } from '../lib/conductor-audio';
 import { copyText } from '../lib/clipboard';
+import { useI18n, type MessageKey } from '../lib/i18n';
+
+const { t } = useI18n();
 
 const presets = CONDUCTOR_PRESETS;
 const presetId = ref<ConductorPresetId>('race5');
@@ -49,28 +52,50 @@ const stepCounter = computed(
 );
 const timerText = computed(() => formatConductorClock(state.remainingSec));
 const progressRounded = computed(() => Math.round(state.progressPct));
+
+function stepLabel(step: { id: string } | null): string {
+  if (step === null) return '';
+  return t(`conductor.step.${step.id}.label` as MessageKey);
+}
+
+function stepHint(step: { id: string } | null): string {
+  if (step === null) return '';
+  return t(`conductor.step.${step.id}.hint` as MessageKey);
+}
+
+function presetLabel(id: ConductorPresetId): string {
+  return id === 'tinywhoop1s' ? t('conductor.presetTinywhoop1s') : t('conductor.presetRace5');
+}
+
+function presetSafetyNote(id: ConductorPresetId): string | null {
+  return id === 'tinywhoop1s' ? t('conductor.safetyTinywhoop') : null;
+}
+
+const nextStepLabel = computed(() =>
+  nextStep.value === null ? t('conductor.disarmSave') : stepLabel(nextStep.value),
+);
 const primaryLabel = computed(() => {
   switch (state.status) {
     case 'running':
-      return 'Pause';
+      return t('conductor.pause');
     case 'paused':
-      return 'Resume';
+      return t('conductor.resume');
     case 'finished':
-      return 'Restart';
+      return t('conductor.restart');
     default:
-      return 'Start';
+      return t('conductor.start');
   }
 });
 const statusLabel = computed(() => {
   switch (state.status) {
     case 'running':
-      return 'Flying';
+      return t('conductor.statusFlying');
     case 'paused':
-      return 'Paused';
+      return t('conductor.statusPaused');
     case 'finished':
-      return 'Complete';
+      return t('conductor.statusComplete');
     default:
-      return 'Ready';
+      return t('conductor.statusReady');
   }
 });
 const statusChipClass = computed(() => {
@@ -141,7 +166,7 @@ async function onPrimary(): Promise<void> {
     const held = await engine.requestWakeLock();
     if (!held) {
       keepScreenOn.value = false;
-      wakeNotice.value = 'Screen wake lock was refused; the screen may dim.';
+      wakeNotice.value = t('conductor.wakeRefused');
     }
   }
   run(() => conductor.start());
@@ -209,7 +234,7 @@ async function onWakeLockToggle(event: Event): Promise<void> {
   }
   const held = await ensureSound().requestWakeLock();
   keepScreenOn.value = held;
-  wakeNotice.value = held ? null : 'Screen wake lock was refused; the screen may dim.';
+  wakeNotice.value = held ? null : t('conductor.wakeRefused');
 }
 
 function onDuration(index: number, event: Event): void {
@@ -223,10 +248,10 @@ async function copyChecklist(): Promise<void> {
   const text = formatChecklistText(preset.value, state.durations);
   const outcome = await copyText(text);
   if (outcome === 'copied') {
-    copyNote.value = 'Pocket checklist copied.';
+    copyNote.value = t('conductor.copied');
     checklistText.value = null;
   } else {
-    copyNote.value = 'Clipboard unavailable; select the checklist below.';
+    copyNote.value = t('conductor.clipboardUnavailable');
     checklistText.value = text;
   }
 }
@@ -252,37 +277,37 @@ onBeforeUnmount(() => {
 <template>
   <section class="panel conductor-panel" aria-labelledby="conductor-title">
     <div class="panel-head">
-      <h2 id="conductor-title">Field Conductor</h2>
+      <h2 id="conductor-title">{{ t('panel.conductor') }}</h2>
       <span class="chip" :class="statusChipClass">{{ statusLabel }}</span>
     </div>
-    <p class="empty">
-      Offline voice/beep coach for the test pack. No network, no account, no files.
-    </p>
+    <p class="empty">{{ t('conductor.offline') }}</p>
 
     <div class="conductor-controls">
       <label class="field field-narrow">
-        <span>Preset</span>
-        <select :value="presetId" aria-label="Test-pack preset" @change="onPresetChange">
-          <option v-for="item in presets" :key="item.id" :value="item.id">{{ item.label }}</option>
+        <span>{{ t('conductor.preset') }}</span>
+        <select :value="presetId" :aria-label="t('conductor.presetAria')" @change="onPresetChange">
+          <option v-for="item in presets" :key="item.id" :value="item.id">
+            {{ presetLabel(item.id) }}
+          </option>
         </select>
       </label>
       <label class="field field-narrow">
-        <span>Sound</span>
-        <select :value="soundMode" aria-label="Sound mode" @change="onSoundModeChange">
-          <option value="voice-beeps">Voice + Beeps</option>
-          <option value="beeps">Beeps only</option>
-          <option value="silent">Silent visual</option>
+        <span>{{ t('conductor.sound') }}</span>
+        <select :value="soundMode" :aria-label="t('conductor.soundAria')" @change="onSoundModeChange">
+          <option value="voice-beeps">{{ t('conductor.soundVoiceBeeps') }}</option>
+          <option value="beeps">{{ t('conductor.soundBeeps') }}</option>
+          <option value="silent">{{ t('conductor.soundSilent') }}</option>
         </select>
       </label>
       <label class="field field-narrow">
-        <span>Volume {{ volumePct }}%</span>
+        <span>{{ t('conductor.volume', { pct: volumePct }) }}</span>
         <input
           type="range"
           min="0"
           max="100"
           step="5"
           :value="volumePct"
-          aria-label="Conductor volume"
+          :aria-label="t('conductor.volumeAria')"
           @input="onVolume"
         />
       </label>
@@ -293,22 +318,26 @@ onBeforeUnmount(() => {
           :disabled="!wakeLockSupported"
           @change="onWakeLockToggle"
         />
-        <span>Keep screen on</span>
+        <span>{{ t('conductor.keepScreenOn') }}</span>
       </label>
     </div>
-    <p v-if="!wakeLockSupported" class="empty">
-      Screen wake lock is not available in this browser. The conductor still runs.
-    </p>
+    <p v-if="!wakeLockSupported" class="empty">{{ t('conductor.wakeUnavailable') }}</p>
     <p v-if="soundNotice !== null" class="alert alert-caution" role="status">{{ soundNotice }}</p>
     <p v-if="wakeNotice !== null" class="alert alert-caution" role="status">{{ wakeNotice }}</p>
 
     <div class="conductor-card">
       <div class="conductor-step">
-        <h3>{{ currentStep?.label ?? 'Ready' }}</h3>
-        <span class="chip">Step {{ stepCounter }}</span>
+        <h3>{{ currentStep === null ? t('conductor.statusReady') : stepLabel(currentStep) }}</h3>
+        <span class="chip">{{ t('conductor.step', { counter: stepCounter }) }}</span>
       </div>
-      <p class="conductor-hint" aria-live="polite">{{ currentStep?.hint ?? 'Press Start.' }}</p>
-      <p class="conductor-timer" role="timer" :aria-label="`${Math.ceil(state.remainingSec)} seconds left in this step`">
+      <p class="conductor-hint" aria-live="polite">
+        {{ currentStep === null ? t('conductor.pressStart') : stepHint(currentStep) }}
+      </p>
+      <p
+        class="conductor-timer"
+        role="timer"
+        :aria-label="t('conductor.secondsLeft', { seconds: Math.ceil(state.remainingSec) })"
+      >
         {{ timerText }}
       </p>
       <div
@@ -317,68 +346,78 @@ onBeforeUnmount(() => {
         aria-valuemin="0"
         aria-valuemax="100"
         :aria-valuenow="progressRounded"
-        :aria-label="`Test pack ${progressRounded} percent complete`"
+        :aria-label="t('conductor.progressAria', { percent: progressRounded })"
       >
         <span :style="{ width: `${state.progressPct}%` }"></span>
       </div>
       <p class="conductor-next">
-        Total {{ formatConductorClock(state.elapsedSec) }} / {{ formatConductorClock(state.totalSec) }}
-        · Next: {{ nextStep?.label ?? 'Disarm & save log' }}
+        {{
+          t('conductor.total', {
+            elapsed: formatConductorClock(state.elapsedSec),
+            total: formatConductorClock(state.totalSec),
+          })
+        }}
+        · {{ t('conductor.next', { label: nextStepLabel }) }}
       </p>
-      <p v-if="preset.safetyNote !== null" class="alert alert-caution">{{ preset.safetyNote }}</p>
+      <p v-if="presetSafetyNote(presetId) !== null" class="alert alert-caution">
+        {{ presetSafetyNote(presetId) }}
+      </p>
     </div>
 
     <div class="conductor-actions">
       <button type="button" class="btn" :aria-label="primaryLabel" @click="onPrimary">
         {{ primaryLabel }}
       </button>
-      <button type="button" class="btn btn-quiet" aria-label="Previous step" @click="onPrev">
-        Prev
+      <button type="button" class="btn btn-quiet" :aria-label="t('conductor.prevAria')" @click="onPrev">
+        {{ t('conductor.prev') }}
       </button>
-      <button type="button" class="btn btn-quiet" aria-label="Skip step" @click="onSkip">
-        Skip
+      <button type="button" class="btn btn-quiet" :aria-label="t('conductor.skipAria')" @click="onSkip">
+        {{ t('conductor.skip') }}
       </button>
-      <button type="button" class="btn btn-quiet" aria-label="Stop and reset" @click="onStop">
-        Stop
+      <button type="button" class="btn btn-quiet" :aria-label="t('conductor.stopAria')" @click="onStop">
+        {{ t('conductor.stop') }}
       </button>
-      <button type="button" class="btn btn-quiet" aria-label="Restart test pack" @click="onRestart">
-        Restart
+      <button
+        type="button"
+        class="btn btn-quiet"
+        :aria-label="t('conductor.restartAria')"
+        @click="onRestart"
+      >
+        {{ t('conductor.restart') }}
       </button>
     </div>
 
     <div class="row">
       <button type="button" class="btn btn-quiet" @click="copyChecklist">
-        Copy pocket checklist
+        {{ t('conductor.copyChecklist') }}
       </button>
-      <span class="chip">{{ preset.label }}</span>
+      <span class="chip">{{ presetLabel(presetId) }}</span>
     </div>
     <p v-if="copyNote !== null" class="empty" role="status">{{ copyNote }}</p>
     <pre v-if="checklistText !== null" class="conductor-checklist">{{ checklistText }}</pre>
 
     <details class="conductor-details">
-      <summary>Edit step durations</summary>
+      <summary>{{ t('conductor.editDurations') }}</summary>
       <div class="conductor-duration-grid">
         <label v-for="(step, index) in preset.steps" :key="step.id">
-          <span>{{ step.label }}</span>
+          <span>{{ stepLabel(step) }}</span>
           <input
             type="number"
             :min="step.minSec"
             step="0.5"
             :value="state.durations[index] ?? step.minSec"
-            :aria-label="`${step.label} duration in seconds`"
+            :aria-label="t('conductor.durationAria', { label: stepLabel(step) })"
             @change="onDuration(index, $event)"
           />
         </label>
       </div>
-      <p class="empty">
-        Minimums keep each maneuver long enough to be useful. Non-finite or too-small values clamp
-        to the minimum.
-      </p>
+      <p class="empty">{{ t('conductor.durationNote') }}</p>
     </details>
 
     <p class="empty">
-      After landing, load the <code>.bbl</code> and <code>diff all</code> into
-      <a href="#top">Full Loop</a> for the next tune.
+      {{ t('conductor.afterLandingBefore')
+      }}<a href="#top">{{ t('conductor.fullLoopLink') }}</a
+      >{{ t('conductor.afterLandingAfter') }}
     </p>
   </section>
 </template>

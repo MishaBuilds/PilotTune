@@ -11,6 +11,6 @@ describe('app store', () => {
     const store = useAppStore();
 
     expect(store.name).toBe('PilotTune');
-    expect(store.release).toBe('v0.1 in development');
+    expect(store.release).toBe('v0.2.0-alpha');
   });
 });

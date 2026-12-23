@@ -2,9 +2,11 @@
 import { computed } from 'vue';
 import { formatHz } from '../lib/format';
 import QuestionnaireForm from './QuestionnaireForm.vue';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 const pollRate = computed(
   () => store.captureRates?.pollRateHz ?? store.captureRecord?.timebase.sampleRateHz ?? null,
@@ -25,7 +27,7 @@ function onCaptureFile(event: Event): void {
 <template>
   <section class="panel" aria-labelledby="sf-title">
     <div class="panel-head">
-      <h2 id="sf-title">Stick-First / Whoop Mode</h2>
+      <h2 id="sf-title">{{ t('panel.stickFirst') }}</h2>
     </div>
 
     <div class="panel-body">

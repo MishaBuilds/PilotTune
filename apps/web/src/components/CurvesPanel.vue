@@ -26,9 +26,11 @@ import {
   throttlePreviewCliLines,
   type RateAxis,
 } from '../lib/rates';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 const axis = ref<RateAxis>('roll');
 const ratesPreview = ref<RateAxisSettings | null>(null);
@@ -243,7 +245,7 @@ async function copyPreview(text: string): Promise<void> {
 <template>
   <section class="panel" aria-labelledby="curves-title">
     <div class="panel-head">
-      <h2 id="curves-title">Rates &amp; throttle curves</h2>
+      <h2 id="curves-title">{{ t('panel.curves') }}</h2>
       <span class="chip" v-if="rates.ratesType !== null">rates_type: {{ rates.ratesType }}</span>
     </div>
 

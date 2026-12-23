@@ -13,9 +13,11 @@ import {
   type WhoopFrameClass,
 } from '@pilottune/tuner-rules';
 import { copyText } from '../lib/clipboard';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 const report = computed(() => store.powerReport);
 const voltageView = ref<'pack' | 'cell'>('cell');
@@ -114,7 +116,7 @@ function formatCli(value: number | string | null): string {
 <template>
   <section class="panel" aria-labelledby="power-title">
     <div class="panel-head">
-      <h2 id="power-title">Power &amp; battery sag</h2>
+      <h2 id="power-title">{{ t('panel.power') }}</h2>
       <span v-if="report !== null" class="chip" :class="report.status === 'ok' ? 'chip-ok' : 'chip-caution'">
         {{ report.status }}
       </span>

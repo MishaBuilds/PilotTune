@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 const pasteText = ref('');
 
 async function onPaste(): Promise<void> {
@@ -21,7 +23,7 @@ async function onFile(event: Event): Promise<void> {
 <template>
   <section class="panel" aria-labelledby="backup-title">
     <div class="panel-head">
-      <h2 id="backup-title">1. diff all backup</h2>
+      <h2 id="backup-title">{{ t('panel.backup') }}</h2>
       <span v-if="store.backupBusy" class="chip chip-caution">hashing…</span>
     </div>
 

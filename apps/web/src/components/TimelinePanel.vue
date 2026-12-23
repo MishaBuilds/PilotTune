@@ -2,8 +2,10 @@
 import { computed, ref } from 'vue';
 import type { FlightSegment, ManeuverKind } from '@pilottune/tuner-rules';
 import { MANEUVER_KINDS, useSessionStore } from '../stores/session';
+import { useI18n } from '../lib/i18n';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 const addKind = ref<ManeuverKind>('hover');
 const addStart = ref('');
@@ -90,7 +92,7 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
 <template>
   <section class="panel" aria-labelledby="timeline-title">
     <div class="panel-head">
-      <h2 id="timeline-title">3. Maneuver timeline</h2>
+      <h2 id="timeline-title">{{ t('panel.timeline') }}</h2>
       <span v-if="store.timeline !== null && !store.timeline.stickNormalized" class="chip chip-caution">
         raw stick units (unverified scale)
       </span>

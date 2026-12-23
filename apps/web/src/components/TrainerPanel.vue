@@ -29,9 +29,11 @@ import {
   type TrainerTarget,
 } from '../lib/trainer';
 import { formatHz } from '../lib/format';
+import { useI18n, type MessageKey } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
 type InputSource = 'demo' | 'gamepad' | 'webhid';
 
@@ -64,15 +66,28 @@ const updateRate = computed(() => rates.value?.axisUpdateRateHz ?? null);
 
 const readout = computed(() => {
   const s = snap.value;
-  if (s === null || s.exercise === null) return 'No exercise running.';
-  return `${s.exercise.title}: ${s.exerciseElapsedS.toFixed(1)} / ${s.exerciseDurationS.toFixed(0)} s · RMS ${s.rms.toFixed(3)} · in zone ${s.inZonePct.toFixed(0)}% · overall ${s.overallInZonePct.toFixed(0)}%`;
+  if (s === null || s.exercise === null) return t('trainer.readoutNoExercise');
+  return t('trainer.readout', {
+    title: exerciseTitle(s.exercise),
+    elapsed: s.exerciseElapsedS.toFixed(1),
+    duration: s.exerciseDurationS.toFixed(0),
+    rms: s.rms.toFixed(3),
+    inZone: s.inZonePct.toFixed(0),
+    overall: s.overallInZonePct.toFixed(0),
+  });
 });
 
-const canvasLabel = computed(
-  () =>
-    `2D stick trainer canvas with Mode 2 stick indicators. Exercise: ${
-      snap.value?.exercise?.title ?? 'none'
-    }. Target coordinates and your stick position are drawn live.`,
+function exerciseTitle(exercise: { id: string }): string {
+  return t(`trainer.ex.${exercise.id}.title` as MessageKey);
+}
+
+const canvasLabel = computed(() =>
+  t('trainer.canvasAria', {
+    exercise:
+      snap.value?.exercise === null || snap.value?.exercise === undefined
+        ? t('trainer.none')
+        : exerciseTitle(snap.value.exercise),
+  }),
 );
 
 // ---------- input state ----------
@@ -248,14 +263,12 @@ function reset(): void {
 function applyCapture(): void {
   const stream = trainer.captureStream();
   if (stream.timeS.length === 0) {
-    appliedNote.value = 'Nothing recorded yet: run an exercise first.';
+    appliedNote.value = t('trainer.nothingRecorded');
     return;
   }
   const demo = inputSource.value === 'demo';
   store.applyTrainerCapture(stream, { demo, rates: trainer.rates });
-  appliedNote.value = demo
-    ? 'Applied demo capture to the session (marked demo). Pointer/keys is not radio calibration data.'
-    : 'Applied trainer capture to the session: pilot metrics and the MDI heatmap are updated.';
+  appliedNote.value = demo ? t('trainer.appliedDemo') : t('trainer.applied');
 }
 
 // ---------- demo input ----------
@@ -579,37 +592,38 @@ onBeforeUnmount(() => {
 <template>
   <section class="panel trainer-panel" aria-labelledby="trainer-title">
     <div class="panel-head">
-      <h2 id="trainer-title">Stick Trainer</h2>
-      <span class="chip">2D canvas · Mode 2</span>
+      <h2 id="trainer-title">{{ t('panel.trainer') }}</h2>
+      <span class="chip">{{ t('trainer.badge') }}</span>
     </div>
 
     <div class="panel-body">
-      <p class="empty">
-        Six short clean-room drills: Center Hold (CPR), Throttle Sweep, Snap Stops (CMV),
-        Gate Slalom (MDI), Yaw Turns, and Free Warmup. Every run records a real
-        <code>RawStickStream</code> with measured rates, never a nominal 1000 Hz.
-      </p>
+      <p class="empty">{{ t('trainer.intro') }}</p>
 
       <div class="row">
         <label class="field field-narrow">
-          <span>Exercise</span>
+          <span>{{ t('trainer.exercise') }}</span>
           <select v-model="selection" :disabled="status === 'running' || status === 'paused'">
             <option v-for="exercise in TRAINER_EXERCISES" :key="exercise.id" :value="exercise.id">
-              {{ exercise.title }} ({{ exercise.durationS }} s)
+              {{
+                t('trainer.exerciseOption', {
+                  title: exerciseTitle(exercise),
+                  seconds: exercise.durationS,
+                })
+              }}
             </option>
-            <option value="full-session">Full Session (all six)</option>
+            <option value="full-session">{{ t('trainer.fullSessionOption') }}</option>
           </select>
         </label>
         <label class="field field-narrow">
-          <span>Input source</span>
+          <span>{{ t('trainer.inputSource') }}</span>
           <select
             v-model="inputSource"
             :disabled="status === 'running' || status === 'paused'"
-            aria-label="Trainer input source"
+            :aria-label="t('trainer.inputAria')"
           >
-            <option value="demo">Demo Input (Pointer / Keys)</option>
-            <option value="gamepad">Gamepad (USB radio)</option>
-            <option value="webhid">WebHID (experimental)</option>
+            <option value="demo">{{ t('trainer.sourceDemo') }}</option>
+            <option value="gamepad">{{ t('trainer.sourceGamepad') }}</option>
+            <option value="webhid">{{ t('trainer.sourceWebhid') }}</option>
           </select>
         </label>
         <button
@@ -619,20 +633,21 @@ onBeforeUnmount(() => {
           :disabled="!webHidSupported"
           @click="connectHid"
         >
-          Connect WebHID
+          {{ t('trainer.connectHid') }}
         </button>
       </div>
 
       <p v-if="inputSource === 'demo'" class="alert alert-caution" role="status">
-        Demo input demonstrates the UI only. Pointer and keys do <strong>not</strong> replace a
-        real radio for rate calibration.
+        {{ t('trainer.demoWarning') }}
       </p>
       <p v-if="inputSource === 'webhid'" class="alert alert-caution" role="status">
-        WebHID is experimental: the report layout is device-specific ([VERIFY] V-5).
-        <template v-if="hidStatus !== null"> Status: <code>{{ hidStatus }}</code>.</template>
+        {{ t('trainer.webhidWarning') }}
+        <template v-if="hidStatus !== null">
+          {{ t('trainer.webhidStatus', { status: hidStatus }) }}
+        </template>
       </p>
       <p v-if="!webHidSupported && inputSource === 'webhid'" class="empty">
-        WebHID is not available in this browser (feature-detected as <code>'hid' in navigator</code>).
+        {{ t('trainer.webhidUnavailable') }}
       </p>
       <p v-if="hidError !== null" class="alert alert-error" role="alert">{{ hidError }}</p>
 
@@ -652,21 +667,18 @@ onBeforeUnmount(() => {
       <p class="trainer-readout" aria-live="polite">{{ readout }}</p>
 
       <div class="row trainer-badges">
-        <span class="chip">Poll: {{ formatHz(pollRate) }}</span>
-        <span class="chip">Unique updates: {{ formatHz(updateRate) }}</span>
-        <span v-if="rateWarning !== null" class="chip chip-caution">&lt; 100 Hz: tremor disabled, CMV degraded</span>
-        <span v-else-if="updateRate !== null" class="chip chip-ok">rate ok</span>
+        <span class="chip">{{ t('trainer.poll', { rate: formatHz(pollRate) }) }}</span>
+        <span class="chip">{{ t('trainer.update', { rate: formatHz(updateRate) }) }}</span>
+        <span v-if="rateWarning !== null" class="chip chip-caution">
+          {{ t('trainer.lowRateChip') }}
+        </span>
+        <span v-else-if="updateRate !== null" class="chip chip-ok">{{ t('trainer.rateOk') }}</span>
       </div>
       <p v-if="rateWarning !== null" class="alert alert-caution" role="status">{{ rateWarning }}</p>
 
       <div class="row trainer-actions">
-        <button
-          type="button"
-          class="btn"
-          :disabled="runButtonsDisabled"
-          @click="start(selection)"
-        >
-          Start
+        <button type="button" class="btn" :disabled="runButtonsDisabled" @click="start(selection)">
+          {{ t('trainer.start') }}
         </button>
         <button
           type="button"
@@ -674,23 +686,13 @@ onBeforeUnmount(() => {
           :disabled="runButtonsDisabled"
           @click="start('full-session')"
         >
-          Run Full Session
+          {{ t('trainer.fullSession') }}
         </button>
-        <button
-          v-if="status === 'running'"
-          type="button"
-          class="btn btn-quiet"
-          @click="pause"
-        >
-          Pause
+        <button v-if="status === 'running'" type="button" class="btn btn-quiet" @click="pause">
+          {{ t('trainer.pause') }}
         </button>
-        <button
-          v-if="status === 'paused'"
-          type="button"
-          class="btn btn-quiet"
-          @click="resume"
-        >
-          Resume
+        <button v-if="status === 'paused'" type="button" class="btn btn-quiet" @click="resume">
+          {{ t('trainer.resume') }}
         </button>
         <button
           type="button"
@@ -698,7 +700,7 @@ onBeforeUnmount(() => {
           :disabled="status !== 'running' && status !== 'paused'"
           @click="skip"
         >
-          Skip
+          {{ t('trainer.skip') }}
         </button>
         <button
           type="button"
@@ -706,18 +708,21 @@ onBeforeUnmount(() => {
           :disabled="status !== 'running' && status !== 'paused'"
           @click="stop"
         >
-          Stop
+          {{ t('trainer.stop') }}
         </button>
-        <button type="button" class="btn btn-quiet" @click="reset">Reset</button>
+        <button type="button" class="btn btn-quiet" @click="reset">{{ t('trainer.reset') }}</button>
         <button type="button" class="btn" :disabled="!canApply" @click="applyCapture">
-          Apply capture to session
+          {{ t('trainer.apply') }}
         </button>
       </div>
 
       <p v-if="appliedNote !== null" class="empty" role="status">{{ appliedNote }}</p>
       <p class="chart-caption">
-        Recorded source: {{ inputSource === 'demo' ? 'demo transport (labelled demo)' : inputSource }} ·
-        Mode 2 mapping: left stick throttle/yaw, right stick pitch/roll.
+        {{
+          t('trainer.recordedSource', {
+            source: inputSource === 'demo' ? t('trainer.demoSource') : inputSource,
+          })
+        }}
       </p>
     </div>
   </section>
