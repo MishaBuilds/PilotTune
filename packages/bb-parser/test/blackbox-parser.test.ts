@@ -172,7 +172,11 @@ describe('ADR-006 multi-session logs', () => {
     expect(batches.map((batch) => batch.frameCount)).toEqual([5, 2]);
     expect(batches[1]?.startIndex).toBe(5);
     const last = events[events.length - 1];
-    if (last?.type === 'summary') expect(last.summary.totalFrames).toBe(7);
+    if (last?.type === 'summary') {
+      expect(last.summary.totalFrames).toBe(7);
+      expect(last.summary.sessions.map((session) => session.frameCount)).toEqual([5, 2]);
+      expect(last.summary.sessions.map((session) => session.startIndex)).toEqual([0, 5]);
+    }
   });
 
   it('a second session with a different firmware family is a terminal VERSION_UNSUPPORTED error', async () => {

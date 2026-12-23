@@ -870,3 +870,53 @@ canvas {
     transition: none !important;
   }
 }
+
+/* PR-13: session picker, reason cards, selective CLI preview */
+.session-picker {
+  margin: 10px 0;
+}
+
+.session-compact {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.reason-card {
+  display: grid;
+  gap: 4px;
+  min-width: 200px;
+  max-width: 340px;
+}
+
+.reason-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.reason-code {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.selection-row {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cli-preview {
+  margin: 6px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0f141b;
+  overflow-x: auto;
+  white-space: pre;
+  font-size: 0.8rem;
+}
+
+.alert-caution {
+  border-color: rgba(255, 180, 84, 0.4);
+  background: rgba(255, 180, 84, 0.06);
+}

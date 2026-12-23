@@ -38,6 +38,13 @@ import type {
 } from './types.js';
 import { gateVersion } from './version-gate.js';
 import {
+  finalizeSessionSummaries,
+  observeSessionTime,
+  observeSessionValues,
+  statsAt,
+  type MutableSessionStats,
+} from './session-stats.js';
+import {
   ByteStream,
   END_OF_LOG_TEXT,
   EVENT_DISARM,
@@ -322,6 +329,7 @@ export class BinaryBlackboxParser implements IBlackboxParser {
     let totalFrames = 0;
     let firstTimeUs: number | null = null;
     let lastTimeUs: number | null = null;
+    const sessionStats: Array<MutableSessionStats | undefined> = [];
 
     const recordIssue = (issue: ParseIssue): void => {
       if (issues.length < MAX_RECORDED_ISSUES) {
@@ -781,6 +789,9 @@ export class BinaryBlackboxParser implements IBlackboxParser {
       totalFrames++;
       if (firstTimeUs === null) firstTimeUs = absoluteUs;
       lastTimeUs = absoluteUs;
+      const session = statsAt(sessionStats, sessionIndex);
+      observeSessionTime(session, absoluteUs);
+      observeSessionValues(session, fieldNames, frame.values);
       if (timeColumn.length >= BATCH_FRAME_COUNT) flushBatch();
     };
 
@@ -817,6 +828,11 @@ export class BinaryBlackboxParser implements IBlackboxParser {
       }
       history.prev2 = history.prev1;
       history.prev1 = values;
+      observeSessionValues(
+        statsAt(sessionStats, sessionIndex),
+        spec.fields.map((field) => field.name),
+        values,
+      );
       return 'ok';
     };
 
@@ -1195,6 +1211,7 @@ export class BinaryBlackboxParser implements IBlackboxParser {
       firstTimeUs,
       lastTimeUs,
       issues,
+      sessions: finalizeSessionSummaries(sessionStats),
     };
     yield { type: 'summary', summary };
   }

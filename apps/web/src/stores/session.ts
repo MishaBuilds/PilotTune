@@ -10,8 +10,10 @@
 import {
   gateCliSnapshot,
   parseCliSnapshot,
+  type BlackboxFrameBatch,
   type BlackboxLogHeader,
   type BlackboxParseDiagnostic,
+  type BlackboxSessionSummary,
   type ParseSummary,
   type RawCliSnapshot,
   type VersionGateResult,
@@ -75,7 +77,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { CameraAnglePayload, DspRunRequest, DspWorkerResponse } from '../lib/dsp-protocol.js';
 import {
-  buildLogStreams,
+  buildSessionStreams,
   buildTimeline,
   collectStreamBuffers,
   type LogStreams,
@@ -161,8 +163,14 @@ export const useSessionStore = defineStore('session', () => {
   const parseError = shallowRef<BlackboxParseDiagnostic | null>(null);
   const logHeader = shallowRef<BlackboxLogHeader | null>(null);
   const logSummary = shallowRef<ParseSummary | null>(null);
+  const logBatches = shallowRef<readonly BlackboxFrameBatch[]>([]);
+  const logSessions = shallowRef<readonly BlackboxSessionSummary[]>([]);
+  const selectedSessionIndex = ref(0);
   const streams = shallowRef<LogStreams | null>(null);
   const timeline = shallowRef<TimelineData | null>(null);
+  const selectedSession = computed<BlackboxSessionSummary | null>(() => {
+    return logSessions.value.find((session) => session.index === selectedSessionIndex.value) ?? null;
+  });
   let parseAbort: AbortController | null = null;
 
   // ---------- analysis ----------
@@ -176,6 +184,7 @@ export const useSessionStore = defineStore('session', () => {
   const cameraAngleInput = ref('');
   let dspWorker: Worker | null = null;
   let streamsInWorker = false;
+  let pendingPlanRebuild = false;
 
   // A camera-angle override must recompute DSP/metrics with the new angle;
   // without this watch the panel keeps the stale report.
@@ -362,13 +371,19 @@ export const useSessionStore = defineStore('session', () => {
     parseError.value = null;
     logHeader.value = null;
     logSummary.value = null;
+    logBatches.value = [];
+    logSessions.value = [];
+    selectedSessionIndex.value = 0;
     segments.value = [];
     hints.value = [];
     dspReports.value = [];
     health.value = null;
     metrics.value = null;
     analysisDone.value = false;
-    streamsInWorker = false;
+    pendingPlanRebuild = false;
+    plan.value = null;
+    planBlockers.value = null;
+    resetDspWorker();
     const sha = await digestFileSha256Hex(file);
     logInfo.value = { fileName: file.name, byteLength: file.size, sha256: sha };
     try {
@@ -396,8 +411,15 @@ export const useSessionStore = defineStore('session', () => {
       }
       logHeader.value = result.header;
       logSummary.value = result.summary;
+      logBatches.value = result.batches;
+      logSessions.value = result.summary?.sessions ?? [];
+      selectedSessionIndex.value = logSessions.value[0]?.index ?? 0;
       if (result.header !== null) {
-        const built = buildLogStreams(result.batches, result.header);
+        const built = buildSessionStreams(
+          result.batches,
+          result.header,
+          selectedSession.value,
+        );
         streams.value = built;
         timeline.value = buildTimeline(built);
       }
@@ -435,6 +457,9 @@ export const useSessionStore = defineStore('session', () => {
       if (demoAutoPlan) {
         demoAutoPlan = false;
         buildPlanNow();
+      } else if (pendingPlanRebuild) {
+        pendingPlanRebuild = false;
+        buildPlanNow();
       }
     };
     // A failed deserialization must not leave the UI stuck in "computing".
@@ -443,6 +468,45 @@ export const useSessionStore = defineStore('session', () => {
     };
     dspWorker = worker;
     return worker;
+  }
+
+  /** Drop the DSP worker so a new flight can never inherit old results. */
+  function resetDspWorker(): void {
+    if (dspWorker !== null) {
+      dspWorker.terminate();
+      dspWorker = null;
+    }
+    streamsInWorker = false;
+  }
+
+  /**
+   * Switch the visible flight inside a multi-session `.bbl`. Rebuilds streams
+   * from retained batches (no re-parse), clears every derived result, and
+   * re-runs the analysis when one had already run.
+   */
+  function selectSession(index: number): void {
+    if (index === selectedSessionIndex.value) return;
+    if (!logSessions.value.some((session) => session.index === index)) return;
+    const wasAnalyzed = analysisDone.value;
+    const hadPlan = plan.value !== null;
+    selectedSessionIndex.value = index;
+    segments.value = [];
+    hints.value = [];
+    dspReports.value = [];
+    health.value = null;
+    metrics.value = null;
+    analysisDone.value = false;
+    plan.value = null;
+    planBlockers.value = null;
+    pendingPlanRebuild = wasAnalyzed && hadPlan;
+    resetDspWorker();
+    const header = logHeader.value;
+    streams.value =
+      header === null
+        ? null
+        : buildSessionStreams(logBatches.value, header, selectedSession.value);
+    timeline.value = streams.value === null ? null : buildTimeline(streams.value);
+    if (wasAnalyzed && streams.value !== null) runAnalysis();
   }
 
   function runAnalysis(): void {
@@ -923,6 +987,10 @@ export const useSessionStore = defineStore('session', () => {
     parseError,
     logHeader,
     logSummary,
+    logBatches,
+    logSessions,
+    selectedSessionIndex,
+    selectedSession,
     timeline,
     analysisBusy,
     analysisDone,
@@ -965,6 +1033,7 @@ export const useSessionStore = defineStore('session', () => {
     loadBackupText,
     loadLogFile,
     abortParse,
+    selectSession,
     runAnalysis,
     addSegment,
     confirmSegment,

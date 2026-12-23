@@ -160,6 +160,15 @@ describe('ADR-007 binary decoder: committed spec-accurate fixtures', () => {
     const summary = events[events.length - 1];
     if (summary?.type !== 'summary') throw new Error('expected summary');
     expect(summary.summary.totalFrames).toBe(1200 + 900);
+    // Per-session metadata is compact: counts, offsets, and measured fields.
+    expect(summary.summary.sessions.map((session) => session.frameCount)).toEqual([1200, 900]);
+    expect(summary.summary.sessions.map((session) => session.startIndex)).toEqual([0, 1200]);
+    for (const session of summary.summary.sessions) {
+      expect(session.sampleRateHz).toBeGreaterThan(0);
+      expect(session.maxGyro).not.toBeNull();
+      expect(session.maxThrottle).not.toBeNull();
+      expect(session.minVbat).not.toBeNull();
+    }
     // The ignored inter-session junk is reported, not silently swallowed.
     expect(summary.summary.issues.some((issue) => issue.message.includes('between sessions ignored'))).toBe(true);
     // Batches keep one global startIndex across sessions.

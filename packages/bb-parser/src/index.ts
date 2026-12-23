@@ -25,6 +25,7 @@ export type {
   SameSessionCheck,
   BlackboxLogHeader,
   BlackboxFrameBatch,
+  BlackboxSessionSummary,
   ParseIssue,
   ParseSummary,
   ParseOptions,

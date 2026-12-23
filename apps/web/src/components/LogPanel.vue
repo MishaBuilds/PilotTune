@@ -10,6 +10,51 @@ const durationS = computed(() => {
   return (summary.lastTimeUs - summary.firstTimeUs) / 1e6;
 });
 
+function dash(value: number | null, format: (value: number) => string): string {
+  return value === null ? '—' : format(value);
+}
+
+const selectedFacts = computed(() => {
+  const session = store.selectedSession;
+  if (session === null) return [];
+  const duration =
+    session.firstTimeUs !== null && session.lastTimeUs !== null
+      ? (session.lastTimeUs - session.firstTimeUs) / 1e6
+      : null;
+  return [
+    { label: 'Flight', value: `#${session.index + 1}` },
+    { label: 'Frames', value: session.frameCount.toLocaleString('en-US') },
+    { label: 'Duration', value: dash(duration, (value) => `${value.toFixed(2)} s`) },
+    { label: 'Sample rate', value: dash(session.sampleRateHz, (value) => `${value.toFixed(0)} Hz`) },
+    { label: 'Max throttle', value: dash(session.maxThrottle, (value) => value.toFixed(0)) },
+    { label: 'Min vbat', value: dash(session.minVbat, (value) => value.toFixed(2)) },
+    { label: 'Max gyro', value: dash(session.maxGyro, (value) => value.toFixed(0)) },
+  ];
+});
+
+function optionLabel(session: {
+  index: number;
+  frameCount: number;
+  firstTimeUs: number | null;
+  lastTimeUs: number | null;
+  sampleRateHz: number | null;
+}): string {
+  const duration =
+    session.firstTimeUs !== null && session.lastTimeUs !== null
+      ? (session.lastTimeUs - session.firstTimeUs) / 1e6
+      : null;
+  return [
+    `Flight ${session.index + 1}`,
+    `${session.frameCount.toLocaleString('en-US')} frames`,
+    dash(duration, (value) => `${value.toFixed(2)} s`),
+    dash(session.sampleRateHz, (value) => `${value.toFixed(0)} Hz`),
+  ].join(' · ');
+}
+
+function onSession(event: Event): void {
+  store.selectSession(Number((event.target as HTMLSelectElement).value));
+}
+
 function onFile(event: Event): void {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -92,6 +137,33 @@ function onFile(event: Event): void {
             <dd>{{ store.logSummary?.issues.length ?? 0 }}</dd>
           </div>
         </dl>
+
+        <div v-if="store.logSessions.length > 0" class="session-picker">
+          <label v-if="store.logSessions.length > 1" class="field">
+            <span>Flight inside this file ({{ store.logSessions.length }} sessions)</span>
+            <select
+              :value="store.selectedSessionIndex"
+              aria-label="Select flight inside this log"
+              @change="onSession"
+            >
+              <option v-for="session in store.logSessions" :key="session.index" :value="session.index">
+                {{ optionLabel(session) }}
+              </option>
+            </select>
+          </label>
+          <p v-else class="session-compact">
+            <span v-for="(fact, index) in selectedFacts" :key="fact.label">
+              {{ index > 0 ? ' · ' : '' }}{{ fact.label }} {{ fact.value }}
+            </span>
+          </p>
+          <dl v-if="store.logSessions.length > 1" class="kv">
+            <div v-for="fact in selectedFacts" :key="fact.label">
+              <dt>{{ fact.label }}</dt>
+              <dd>{{ fact.value }}</dd>
+            </div>
+          </dl>
+        </div>
+
         <button
           type="button"
           class="btn"

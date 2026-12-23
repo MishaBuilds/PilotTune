@@ -38,6 +38,13 @@ import type {
   ParseSummary,
 } from './types.js';
 import { gateVersion } from './version-gate.js';
+import {
+  finalizeSessionSummaries,
+  observeSessionTime,
+  observeSessionValues,
+  statsAt,
+  type MutableSessionStats,
+} from './session-stats.js';
 
 const BATCH_FRAME_COUNT = 1000;
 /** Issue list cap so a pathological stream cannot grow the summary without bound. */
@@ -80,6 +87,7 @@ export class TextBlackboxParser implements IBlackboxParser {
     let totalFrames = 0;
     let firstTimeUs: number | null = null;
     let lastTimeUs: number | null = null;
+    const sessionStats: Array<MutableSessionStats | undefined> = [];
     const issues: ParseIssue[] = [];
     let issueListTruncated = false;
     let lineNumber = 0;
@@ -250,6 +258,9 @@ export class TextBlackboxParser implements IBlackboxParser {
       totalFrames++;
       if (firstTimeUs === null) firstTimeUs = timeUs;
       lastTimeUs = timeUs;
+      const session = statsAt(sessionStats, sessionIndex);
+      observeSessionTime(session, timeUs);
+      observeSessionValues(session, fieldNames, values);
       if (timeColumn.length >= BATCH_FRAME_COUNT) flushBatch();
     };
 
@@ -394,6 +405,7 @@ export class TextBlackboxParser implements IBlackboxParser {
       firstTimeUs,
       lastTimeUs,
       issues,
+      sessions: finalizeSessionSummaries(sessionStats),
     };
     yield { type: 'summary', summary };
   }

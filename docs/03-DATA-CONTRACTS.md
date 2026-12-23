@@ -312,11 +312,25 @@ export interface ParseIssue {
   readonly frameIndex: number | null;
 }
 
+export interface BlackboxSessionSummary {
+  readonly index: number;          // 0-based session index in file order
+  readonly startIndex: number;     // global first frame index
+  readonly frameCount: number;
+  readonly firstTimeUs: number | null;
+  readonly lastTimeUs: number | null;
+  readonly sampleRateHz: number | null; // (frames - 1) / measured duration
+  readonly maxThrottle: number | null;  // raw throttle or rcCommand[3]
+  readonly minVbat: number | null;      // raw vbat column
+  readonly maxGyro: number | null;      // max |raw gyro axis value|
+}
+
 export interface ParseSummary {
   readonly totalFrames: number;
   readonly firstTimeUs: number | null;
   readonly lastTimeUs: number | null;
   readonly issues: readonly ParseIssue[];
+  /** Compact per-flight metadata; O(1) state, no second pass over the file. */
+  readonly sessions: readonly BlackboxSessionSummary[];
 }
 
 export interface ParseOptions {

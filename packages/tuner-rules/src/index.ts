@@ -152,3 +152,5 @@ export type {
   VersionGateErrorCode,
   VersionGateResult,
 } from './types.js';
+
+export { REASON_CODES } from './types.js';

@@ -14,12 +14,14 @@ v0.2 groundwork: experimental flight-controller access and local fleet history. 
 - `apps/web`: local IndexedDB fleet history (schema v1): quads, stored `SessionRecordV1` sessions, compact FFT snapshots, wear/noise comparison with a named 6 dB threshold, delete, clear-all, and JSON export/import compatibility. Falls back cleanly when IndexedDB is blocked.
 - `apps/web`: 2 kHz race demo with visible motor (~240 Hz) and frame (~350 Hz) peaks, filter/RPM overlays on the FFT panel, and a one-click Fleet Wear Compare demo (fresh vs worn bearing, +12–18 dB around 350 Hz).
 - `bb-parser`: relative `PILOTTUNE_REAL_LOGS` paths resolve from the invocation directory (`INIT_CWD`) or repo root.
+- `apps/web`: flight picker for multi-session `.bbl` files (per-flight duration, frames, sample rate, throttle/vbat/gyro where present) with a clean analysis reset on switch; selective CLI/rollback checkboxes with a paired-rule warning; human reason cards for every `ReasonCode`.
 
 ### Verified
 
 - Mock transport tests: metadata happy path, checksum error, partial chunks, timeout, disconnect, write refusal without a confirmed same-session backup, partial batch error without `save`, rollback, and no save retry.
 - Four real BF 4.5.2 logs parse with zero terminal errors via `pnpm test:real`.
 - Browser smoke at desktop and 390 px mobile widths: one-click demos load, zero horizontal overflow, zero console errors, zero external requests; fleet sessions persist across reload, comparison reports a status, and delete works.
+- PR-13 smoke at 390x844 and 1280x800: both demos load, unchecking a recommendation changes the CLI and rollback blocks (and rechecking restores them), a two-flight `.bbl` switches flights with updated facts, and the new checkbox/selector `aria-label`s are present.
 
 ### Known limitations
 

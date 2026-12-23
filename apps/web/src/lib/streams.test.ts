@@ -7,6 +7,7 @@ import type { BlackboxFrameBatch, BlackboxLogHeader } from '@pilottune/bb-parser
 import { describe, expect, it } from 'vitest';
 import {
   buildLogStreams,
+  buildSessionStreams,
   collectStreamBuffers,
   resolveGyroFullScaleDps,
   resolveMotorScale,
@@ -172,6 +173,23 @@ describe('buildLogStreams', () => {
 
   it('carries setpoint columns in deg/s body frame', () => {
     expect(Array.from(streams.setpoint?.rollDps ?? [])).toEqual([50, 55, 60, 65, 0]);
+  });
+
+  it('builds a session view by packing its slice from offset zero', () => {
+    const second = buildSessionStreams(synthBatches(), makeHeader(SYNTH_HEADERS), {
+      index: 1,
+      startIndex: 3,
+      frameCount: 2,
+      firstTimeUs: 1500,
+      lastTimeUs: 2000,
+      sampleRateHz: 2000,
+      maxThrottle: 1400,
+      minVbat: null,
+      maxGyro: 58,
+    });
+    expect(Array.from(second.timeS)).toEqual([0.0015, 0.002]);
+    expect(Array.from(second.rc.rcRoll)).toEqual([20, 0]);
+    expect(second.gyro?.gyroDps.length).toBe(6);
   });
 
   it('collectStreamBuffers deduplicates the shared timeS buffer', () => {

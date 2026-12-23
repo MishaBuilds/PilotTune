@@ -78,6 +78,14 @@ describe('CLI text building from a ChangePlan', () => {
     );
   });
 
+  it('keeps only selected lines, including a zero-valued token', () => {
+    expect(cliBlockText(allowedPlan, new Set(['feedforward_transition']))).toBe(
+      'set feedforward_transition = 0',
+    );
+    expect(rollbackBlockText(allowedPlan, new Set(['d_roll']))).toBe('set d_roll = 32');
+    expect(cliBlockText(allowedPlan, new Set())).toBe('');
+  });
+
   it('emits no CLI text when write recommendations are blocked', () => {
     const blocked: ChangePlan = {
       ...allowedPlan,

@@ -10,7 +10,11 @@
  * disabled states (`INPUT_SCALE_UNAVAILABLE` / `insufficient-data`),
  * never guessed values.
  */
-import type { BlackboxFrameBatch, BlackboxLogHeader } from '@pilottune/bb-parser';
+import type {
+  BlackboxFrameBatch,
+  BlackboxLogHeader,
+  BlackboxSessionSummary,
+} from '@pilottune/bb-parser';
 import { measuredRateHz } from '@pilottune/dsp-engine';
 import type {
   GyroStreamInput,
@@ -100,6 +104,7 @@ function concatColumns(
   totalFrames: number,
 ): Map<string, Float64Array> {
   const columns = new Map<string, Float64Array>();
+  let offset = 0;
   for (const batch of batches) {
     for (const [name, values] of Object.entries(batch.columns)) {
       let target = columns.get(name);
@@ -107,16 +112,44 @@ function concatColumns(
         target = new Float64Array(totalFrames);
         columns.set(name, target);
       }
-      target.set(values, batch.startIndex);
+      // A session view is a contiguous slice, so pack by running offset
+      // instead of the global batch start index.
+      target.set(values, offset);
     }
+    offset += batch.frameCount;
   }
   return columns;
 }
 
 function concatTimeUs(batches: readonly BlackboxFrameBatch[], totalFrames: number): Float64Array {
   const timeUs = new Float64Array(totalFrames);
-  for (const batch of batches) timeUs.set(batch.timeUs, batch.startIndex);
+  let offset = 0;
+  for (const batch of batches) {
+    timeUs.set(batch.timeUs, offset);
+    offset += batch.frameCount;
+  }
   return timeUs;
+}
+
+/** Batches belonging to one session; null keeps every batch. */
+export function batchesForSession(
+  batches: readonly BlackboxFrameBatch[],
+  session: BlackboxSessionSummary | null,
+): readonly BlackboxFrameBatch[] {
+  if (session === null) return batches;
+  const end = session.startIndex + session.frameCount;
+  return batches.filter(
+    (batch) => batch.startIndex >= session.startIndex && batch.startIndex < end,
+  );
+}
+
+/** Build streams for one selected flight without re-parsing the file. */
+export function buildSessionStreams(
+  batches: readonly BlackboxFrameBatch[],
+  header: BlackboxLogHeader,
+  session: BlackboxSessionSummary | null,
+): LogStreams {
+  return buildLogStreams(batchesForSession(batches, session), header);
 }
 
 function timebaseOf(timeS: Float64Array, effectiveRxRateHz: number | null): StreamTimebase {

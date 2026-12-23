@@ -146,11 +146,31 @@ export interface ParseIssue {
   readonly frameIndex: number | null;
 }
 
+/**
+ * Compact metadata for one flight inside a (possibly multi-session) log.
+ * Fields whose column is absent from that session are null, never 0.
+ * `maxGyro` is the largest absolute raw gyro axis value; `maxThrottle` is the
+ * raw throttle column (rcCommand[3] when no explicit throttle column).
+ */
+export interface BlackboxSessionSummary {
+  readonly index: number; // 0-based session index in file order
+  readonly startIndex: number; // global first frame index
+  readonly frameCount: number;
+  readonly firstTimeUs: number | null;
+  readonly lastTimeUs: number | null;
+  readonly sampleRateHz: number | null;
+  readonly maxThrottle: number | null;
+  readonly minVbat: number | null;
+  readonly maxGyro: number | null;
+}
+
 export interface ParseSummary {
   readonly totalFrames: number;
   readonly firstTimeUs: number | null;
   readonly lastTimeUs: number | null;
   readonly issues: readonly ParseIssue[];
+  /** One entry per session that produced frames, in file order. */
+  readonly sessions: readonly BlackboxSessionSummary[];
 }
 
 export interface ParseOptions {
