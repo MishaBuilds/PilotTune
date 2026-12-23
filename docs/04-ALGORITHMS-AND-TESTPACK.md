@@ -150,6 +150,8 @@ EPS = 0.01 stick units
 - `p10`, `p50`, `p90` are time-weighted quantiles of normalized throttle.
 - Missing scale or insufficient data returns `null` percentiles and disabled quality.
 
+PR-14 adds a transparent visual preview (not a firmware claim): a monotonic map through `(0, 0)`, `(0.5, thr_mid)`, `(1, 1)` with expo exponent `1 + thr_expo / 100` around the midpoint, then `throttle_limit_type` (`OFF` / `SCALE` / `CLIP`) with `throttle_limit_percent` when both are present. Exact Betaflight throttle-curve parity and the `thr_hover` marker are `[VERIFY] V-9`: the marker is placed at the numeric stick position with an explicit `[VERIFY]` label, and no inverse formula is invented.
+
 ### 4.7 Roll+Yaw under `camera_angle` — `[VERIFY] V-7`
 
 **Status: derived from first principles, not yet validated against simulation or signed real logs.**
@@ -484,3 +486,4 @@ Tests use Vitest with deterministic synthetic inputs. Every test name should ref
 | V-6 | Before publishing the repo/package: direct search on github.com and npmjs.com by the owner |
 | V-7 | PR-3: simulation and signed real-log validation of the `p_cam` / `r_cam` signs; update tests and ADR-003 |
 | V-8 | PR-1 / PR-3: verify raw-to-standard scale sources for target families: `rcCommand[0..3]` full-scale/throttle min-max, gyro full-scale, motor output normalization; until verified, emit `INPUT_SCALE_UNAVAILABLE` / insufficient-data, never guessed scale |
+| V-9 | PR-14: confirm the exact Betaflight throttle-curve formula and `thr_hover` semantics (BF 4.6 / 2025.12+) against public docs and a real curve dump; until then the preview is documented as an approximation and the hover marker is labeled `[VERIFY]` |

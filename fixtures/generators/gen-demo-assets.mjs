@@ -254,6 +254,20 @@ set feedforward_averaging = 3_POINT
 set feedforward_max_rate_limit = 120
 set dyn_idle_min_rpm = 45
 set rates_type = ACTUAL
+set roll_rc_rate = 80
+set pitch_rc_rate = 80
+set yaw_rc_rate = 85
+set roll_srate = 70
+set pitch_srate = 70
+set yaw_srate = 55
+set roll_expo = 20
+set pitch_expo = 20
+set yaw_expo = 15
+set thr_mid = 50
+set thr_expo = 25
+set thr_hover = 35
+set throttle_limit_type = OFF
+set throttle_limit_percent = 100
 `;
 
 const WHOOP_BACKUP = `# diff all
@@ -291,6 +305,17 @@ set feedforward_smooth_factor = 40
 set feedforward_averaging = 2_POINT
 set feedforward_max_rate_limit = 120
 set rates_type = ACTUAL
+set roll_rc_rate = 110
+set pitch_rc_rate = 110
+set yaw_rc_rate = 100
+set roll_srate = 60
+set pitch_srate = 60
+set yaw_srate = 50
+set roll_expo = 25
+set pitch_expo = 25
+set yaw_expo = 15
+set thr_mid = 55
+set thr_expo = 30
 `;
 
 const stickText = readFileSync(resolve(ROOT, 'fixtures', 'sticks', 'stick-gamepad-60hz-hover.json'), 'utf8');

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import type { TuneMode } from '@pilottune/tuner-rules';
 import BackupPanel from './components/BackupPanel.vue';
+import CurvesPanel from './components/CurvesPanel.vue';
 import DemoLauncher from './components/DemoLauncher.vue';
 import FcConnectPanel from './components/FcConnectPanel.vue';
 import FftPanel from './components/FftPanel.vue';
@@ -97,6 +98,7 @@ function onImportFile(event: Event): void {
         <template v-if="store.parseState === 'done'">
           <FftPanel />
           <StepResponsePanel />
+          <CurvesPanel />
           <PilotMetricsPanel source="full-loop" />
           <HealthPanel source="full-loop" />
           <label v-if="!cameraOpen" class="row">
@@ -123,6 +125,7 @@ function onImportFile(event: Event): void {
 
       <template v-else>
         <StickFirstPanel />
+        <CurvesPanel />
         <PilotMetricsPanel source="stick-first" />
         <HealthPanel source="stick-first" />
       </template>

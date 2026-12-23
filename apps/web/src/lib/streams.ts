@@ -23,9 +23,11 @@ import type {
 } from '@pilottune/dsp-engine';
 import {
   buildBlackboxRcCommandStream,
+  computeDeflectionHistogram,
 } from '@pilottune/stick-capture';
 import type {
   BlackboxRcCommandStream,
+  DeflectionHistogram,
   RcCommandScale,
   RxUpdateDetection,
   SetpointStream,
@@ -307,6 +309,30 @@ export function buildLogStreams(
   }
 
   return { timeS, rc, setpoint, gyro, motors, throttle, rcScale: scale };
+}
+
+/**
+ * Time-weighted Roll/Pitch/Yaw deflection histogram for the MDI heatmap.
+ *
+ * Only normalized stick axes are meaningful: without a verified
+ * `rcCommand` scale this returns `null` instead of guessing a range
+ * ([VERIFY] V-8). `rcCommand[3]` is deliberately excluded: it is throttle
+ * after the throttle curve, not a stick deflection.
+ */
+export function buildStickDeflection(streams: LogStreams): DeflectionHistogram | null {
+  const scale = streams.rcScale;
+  if (scale === null || !scale.verified) return null;
+  const rc = streams.rc;
+  const n = rc.timeS.length;
+  const roll = new Array<number>(n);
+  const pitch = new Array<number>(n);
+  const yaw = new Array<number>(n);
+  for (let i = 0; i < n; i++) {
+    roll[i] = (rc.rcRoll[i] ?? 0) / scale.rollFullScale;
+    pitch[i] = (rc.rcPitch[i] ?? 0) / scale.pitchFullScale;
+    yaw[i] = (rc.rcYaw[i] ?? 0) / scale.yawFullScale;
+  }
+  return computeDeflectionHistogram({ timeS: rc.timeS, roll, pitch, yaw });
 }
 
 // ---------- timeline downsampling ----------

@@ -29,6 +29,7 @@ import {
   createGamepadCapture,
   createWebHidStickCapture,
   computePilotMetrics,
+  computeDeflectionHistogram,
   isWebHidSupported,
   stickCaptureRecordFromStream,
   stickRateWarning,
@@ -36,6 +37,7 @@ import {
   LOW_STICK_RATE_HZ,
   MIN_STICK_FIRST_CAPTURE_S,
   WebHidError,
+  type DeflectionHistogram,
   type HidLike,
   type PilotMetrics,
   type QuadStickFrame,
@@ -78,6 +80,7 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import type { CameraAnglePayload, DspRunRequest, DspWorkerResponse } from '../lib/dsp-protocol.js';
 import {
   buildSessionStreams,
+  buildStickDeflection,
   buildTimeline,
   collectStreamBuffers,
   type LogStreams,
@@ -168,6 +171,8 @@ export const useSessionStore = defineStore('session', () => {
   const selectedSessionIndex = ref(0);
   const streams = shallowRef<LogStreams | null>(null);
   const timeline = shallowRef<TimelineData | null>(null);
+  /** Bounded Roll/Pitch/Yaw deflection summary for the MDI heatmap. */
+  const stickDeflection = shallowRef<DeflectionHistogram | null>(null);
   const selectedSession = computed<BlackboxSessionSummary | null>(() => {
     return logSessions.value.find((session) => session.index === selectedSessionIndex.value) ?? null;
   });
@@ -382,6 +387,7 @@ export const useSessionStore = defineStore('session', () => {
     selectedSessionIndex.value = 0;
     streams.value = null;
     timeline.value = null;
+    stickDeflection.value = null;
     hintsQuality.value = { status: 'ok', reasons: [] };
     segments.value = [];
     hints.value = [];
@@ -432,6 +438,7 @@ export const useSessionStore = defineStore('session', () => {
           selectedSession.value,
         );
         streams.value = built;
+        stickDeflection.value = buildStickDeflection(built);
         timeline.value = buildTimeline(built);
       }
       parseState.value = 'done';
@@ -517,12 +524,14 @@ export const useSessionStore = defineStore('session', () => {
     resetDspWorker();
     pendingPlanRebuild = wasAnalyzed && hadPlan;
     const header = logHeader.value;
-    streams.value =
+    const rebuilt =
       header === null
         ? null
         : buildSessionStreams(logBatches.value, header, selectedSession.value);
-    timeline.value = streams.value === null ? null : buildTimeline(streams.value);
-    if (wasAnalyzed && streams.value !== null) runAnalysis();
+    streams.value = rebuilt;
+    stickDeflection.value = rebuilt === null ? null : buildStickDeflection(rebuilt);
+    timeline.value = rebuilt === null ? null : buildTimeline(rebuilt);
+    if (wasAnalyzed && rebuilt !== null) runAnalysis();
   }
 
   function runAnalysis(): void {
@@ -722,6 +731,12 @@ export const useSessionStore = defineStore('session', () => {
     captureRates.value = rates;
     const stream = session.finish();
     stickStream.value = stream;
+    stickDeflection.value = computeDeflectionHistogram({
+      timeS: stream.timeS,
+      roll: stream.roll,
+      pitch: stream.pitch,
+      yaw: stream.yaw,
+    });
     const durationS =
       stream.timeS.length > 1
         ? stream.timeS[stream.timeS.length - 1]! - stream.timeS[0]!
@@ -749,6 +764,12 @@ export const useSessionStore = defineStore('session', () => {
       return;
     }
     stickStream.value = validation.stream;
+    stickDeflection.value = computeDeflectionHistogram({
+      timeS: validation.stream.timeS,
+      roll: validation.stream.roll,
+      pitch: validation.stream.pitch,
+      yaw: validation.stream.yaw,
+    });
     const record = parsed as StickCaptureRecord;
     captureRecord.value = record;
     captureInsufficient.value = record.durationS < MIN_STICK_FIRST_CAPTURE_S;
@@ -845,6 +866,12 @@ export const useSessionStore = defineStore('session', () => {
       }
       const record = parsed as StickCaptureRecord;
       stickStream.value = validation.stream;
+      stickDeflection.value = computeDeflectionHistogram({
+        timeS: validation.stream.timeS,
+        roll: validation.stream.roll,
+        pitch: validation.stream.pitch,
+        yaw: validation.stream.yaw,
+      });
       captureRecord.value = record;
       captureInsufficient.value = record.durationS < MIN_STICK_FIRST_CAPTURE_S;
       const updateRate = record.timebase.effectiveRxRateHz;
@@ -1008,6 +1035,7 @@ export const useSessionStore = defineStore('session', () => {
     selectedSessionIndex,
     selectedSession,
     timeline,
+    stickDeflection,
     analysisBusy,
     analysisDone,
     dspReports,

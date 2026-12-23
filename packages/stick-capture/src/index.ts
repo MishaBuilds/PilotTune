@@ -43,6 +43,29 @@ export { detectRxUpdates } from './rx-detection.js';
 export type { RxCommandData } from './rx-detection.js';
 
 export {
+  actualRateDps,
+  actualRateCenterDps,
+  actualRateMaxDps,
+  throttleCurveOut,
+  throttleHoverMarker,
+  computeDeflectionHistogram,
+  DEFAULT_THROTTLE_LIMIT,
+  DEFLECTION_BIN_COUNT,
+  MDI_ZONE_LOW,
+  MDI_ZONE_HIGH,
+} from './curves.js';
+export type {
+  RateAxisSettings,
+  ThrottleCurveSettings,
+  ThrottleLimitType,
+  ThrottleLimitSettings,
+  ThrottleHoverMarker,
+  DeflectionHistogramInput,
+  DeflectionZoneShares,
+  DeflectionHistogram,
+} from './curves.js';
+
+export {
   designButterworthLowpass,
   designButterworthBandpass,
   filtfilt,
