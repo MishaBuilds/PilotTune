@@ -8,6 +8,7 @@ import { computed, ref } from 'vue';
 import { migrateDiffAll, type MigrationEntry } from '@pilottune/tuner-rules';
 import { copyText } from '../lib/clipboard';
 import { useI18n } from '../lib/i18n';
+import { localizeMigrationMessage, localizeMigrationSection } from '../lib/i18n/dynamic';
 
 type TargetFamily = '2025.12' | '2026.12+';
 
@@ -167,7 +168,7 @@ async function copyCli(): Promise<void> {
       </label>
 
       <div v-if="result !== null && !result.ok" class="alert alert-error" role="alert">
-        <strong>{{ t('migration.blocked') }}</strong> {{ result.error }}
+        <strong>{{ t('migration.blocked') }}</strong> {{ localizeMigrationMessage(result.error ?? '') }}
       </div>
 
       <template v-if="result !== null && result.ok">
@@ -177,10 +178,10 @@ async function copyCli(): Promise<void> {
           class="alert alert-caution"
           role="status"
         >
-          {{ warning }}
+          {{ localizeMigrationMessage(warning) }}
         </div>
         <div v-for="warning in result.warnings" :key="warning" class="alert alert-caution" role="status">
-          {{ warning }}
+          {{ localizeMigrationMessage(warning) }}
         </div>
 
         <div class="row">
@@ -210,11 +211,11 @@ async function copyCli(): Promise<void> {
             <tbody>
               <tr v-for="(row, index) in table.rows" :key="`${table.id}-${index}-${row.key}`">
                 <td></td>
-                <td><code>{{ row.section }}</code></td>
+                <td><code>{{ localizeMigrationSection(row.section) }}</code></td>
                 <td><code>{{ row.key }}</code></td>
-                <td>{{ row.oldValue ?? '—' }}</td>
-                <td>{{ row.newValue ?? '—' }}</td>
-                <td>{{ row.message }}</td>
+                <td>{{ row.oldValue ?? '-' }}</td>
+                <td>{{ row.newValue ?? '-' }}</td>
+                <td>{{ localizeMigrationMessage(row.message) }}</td>
               </tr>
             </tbody>
           </table>

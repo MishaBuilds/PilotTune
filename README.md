@@ -2,7 +2,7 @@
 
 Local-first Betaflight tuning workbench for FPV pilots. PilotTune reads a `diff all` backup, Blackbox logs (`.bbl` / `.bfl`), and stick input to produce explainable tuning steps with a copyable CLI block and rollback block. Everything runs in your browser — no backend, no account, no upload.
 
-> **Status: `v0.1.0-alpha` released; `v0.2.0-alpha` feature-complete (PR-0 → PR-21).** Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. v0.2 adds an **experimental** WebSerial MSP/CLI panel (mock-tested only, never validated on a real FC), a local IndexedDB fleet history with FFT wear comparison, a `diff all` migration wizard, power-sag diagnostics, Pilot DNA transfer, an offline Field Conductor, a 2D Stick Trainer, an **EN/RU** interface, a shareable Team Config Card (PNG + compact `#share=` link), and the PR-21 dark telemetry design system with an App Shell (`Start / Tune / Lab / Tools`) and a guided 3-step Tune flow. The default FC path is still manual: paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures and four real BF 4.5.2 logs; real BF 2025.12 / 2026.12 logs, a real TinyWhoop log, and real hardware validation (`V-3`, `V-5`, `V-7`, `V-8`) are still awaited.
+> **Status: `v0.2.0-alpha` released (2026-12-24, PR-0 → PR-23).** Live: https://mishabuilds.github.io/PilotTune/ — free, open-source (Apache-2.0), offline-first in the browser (no backend, account, login, telemetry, or LLM). Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. v0.2 adds an **experimental** WebSerial MSP/CLI panel (mock-tested only, never validated on a real FC), a local IndexedDB fleet history with FFT wear comparison, a `diff all` migration wizard, power-sag diagnostics, Pilot DNA transfer, an offline Field Conductor, a 2D Stick Trainer, an **EN/RU** interface with dynamic message localization, a shareable Team Config Card (PNG + compact `#share=` link), the pit-lane telemetry UI with an App Shell (`Start / Tune / Lab / Tools`), lazy-loaded secondary panels, and service worker `pilottune-shell-v6` for offline reloads. The default FC path is still manual: paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures and four real BF 4.5.2 logs; real BF 2025.12 / 2026.12 logs, a real TinyWhoop log, and real hardware validation (`V-3`, `V-5`, `V-7`, `V-8`) are still awaited. See `CHANGELOG.md` and `docs/RELEASE-ANNOUNCEMENT.md`.
 
 ## Navigation
 
@@ -120,6 +120,7 @@ scripts/                 Repository checks
 - [Architecture decision records](docs/05-ADR/README.md)
 - [Fixtures and testing](docs/06-FIXTURES-AND-TESTING.md)
 - [Contributing and clean-room policy](CONTRIBUTING.md)
+- [Release announcement drafts](docs/RELEASE-ANNOUNCEMENT.md)
 - [Agent rules for follow-up PRs](AGENTS.md)
 
 Open research items are tracked as `[VERIFY]` in the PRD and related documents. They are not settled facts.
@@ -150,6 +151,8 @@ Open research items are tracked as `[VERIFY]` in the PRD and related documents. 
 | PR-19 | `apps/web`: in-browser 2D stick calibration mini-trainer |
 | PR-20 | `apps/web`: EN/RU i18n and the shareable Team Config Card (PNG + `#share=` link) |
 | PR-21 | `apps/web`: full UI/UX redesign — design system, Start/Tune/Lab/Tools App Shell, guided Tune wizard, visual polish |
+| PR-22 | `apps/web`: pit-lane telemetry visual system and full RU coverage |
+| PR-23 | `apps/web`: dynamic RU localization, async code-splitting, SW v6, and `v0.2.0-alpha` release |
 
 ## License and clean-room policy
 

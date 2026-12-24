@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '../lib/i18n';
+import { localizeDemoMessage } from '../lib/i18n/dynamic';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
@@ -37,10 +38,10 @@ const { t } = useI18n();
       </div>
 
       <p v-if="store.demoError !== null" class="alert alert-error" role="alert">
-        {{ store.demoError }}
+        {{ localizeDemoMessage(store.demoError) }}
       </p>
       <p v-else-if="store.demoNotice !== null" class="alert alert-caution" role="status">
-        {{ store.demoNotice }}
+        {{ localizeDemoMessage(store.demoNotice) }}
       </p>
     </div>
   </section>

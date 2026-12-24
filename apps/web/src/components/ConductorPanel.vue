@@ -9,7 +9,6 @@ import {
   CONDUCTOR_PRESETS,
   Conductor,
   conductorPresetById,
-  formatChecklistText,
   formatConductorClock,
   type ConductorPresetId,
   type ConductorStatus,
@@ -17,6 +16,10 @@ import {
 import { ConductorSound, type SoundMode } from '../lib/conductor-audio';
 import { copyText } from '../lib/clipboard';
 import { useI18n, type MessageKey } from '../lib/i18n';
+import {
+  formatLocalizedChecklistText,
+  localizeCaptureMessage,
+} from '../lib/i18n/dynamic';
 
 const { t } = useI18n();
 const emit = defineEmits<{ goTune: [] }>();
@@ -269,7 +272,7 @@ function onDuration(index: number, event: Event): void {
 }
 
 async function copyChecklist(): Promise<void> {
-  const text = formatChecklistText(preset.value, state.durations);
+  const text = formatLocalizedChecklistText(preset.value, state.durations);
   const outcome = await copyText(text);
   if (outcome === 'copied') {
     copyNote.value = t('conductor.copied');
@@ -346,7 +349,7 @@ onBeforeUnmount(() => {
       </label>
     </div>
     <p v-if="!wakeLockSupported" class="empty">{{ t('conductor.wakeUnavailable') }}</p>
-    <p v-if="soundNotice !== null" class="alert alert-caution" role="status">{{ soundNotice }}</p>
+    <p v-if="soundNotice !== null" class="alert alert-caution" role="status">{{ localizeCaptureMessage(soundNotice) }}</p>
     <p v-if="wakeNotice !== null" class="alert alert-caution" role="status">{{ wakeNotice }}</p>
 
     <div class="conductor-card">

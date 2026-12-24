@@ -1098,6 +1098,217 @@ export const en = {
   'maneuver.punch-outs': 'Punch-outs',
   'maneuver.split-s': 'Split-S',
   'maneuver.land': 'Land',
+
+  'common.panelLoading': 'Loading panel…',
+  'common.panelLoadFailed': 'Could not load this panel. Check your connection or reload the page.',
+  'common.reload': 'Reload',
+
+  'profile.5-inch-racing': '5" racing',
+  'profile.5-inch-freestyle': '5" freestyle',
+  'profile.tinywhoop-1s': '1S TinyWhoop',
+  'profile.unknown': 'unknown',
+
+  'fleet.bandFrame': 'Frame / propwash',
+  'fleet.bandMotor': 'Motor',
+
+  'conductor.checklistTitle': 'PilotTune test pack - {preset}',
+  'conductor.totalLine': 'Total: {total}',
+  'conductor.safetyLine': 'Safety: {note}',
+  'conductor.afterLandingLine':
+    'After landing: load the .bbl and `diff all` into Full Loop.',
+  'conductor.soundFallback':
+    'Voice is unavailable on this device (no TTS voices). Using beeps only.',
+
+  'capture.errorInvalidJson': 'Capture file is not valid JSON.',
+  'capture.webhidUnsupported':
+    'WebHID is not available in this browser; use the Gamepad adapter or import a capture JSON.',
+  'capture.webhidDenied':
+    'WebHID permission was denied; allow the device in the browser and retry.',
+  'capture.webhidNoDevice': 'No HID device was selected.',
+  'capture.warningUnknown':
+    'Unique stick update rate is unknown ({polls} polls); tremor is disabled and CMV is marked degraded.',
+  'capture.warningLowRate':
+    'Unique stick update rate {rate} Hz is below {low} Hz; tremor is disabled and CMV is marked degraded.',
+
+  'demo.error.backupRejected': 'Demo backup was rejected by the firmware gate.',
+  'demo.error.logNotParsed':
+    'Demo log did not parse; see the log panel for the diagnostic.',
+  'demo.notice.raceLoaded':
+    '5-inch race demo loaded: paired backup + binary log, scripted demo labels, worker analysis running.',
+  'demo.error.stickNotJson': 'Demo stick capture is not valid JSON.',
+  'demo.notice.whoopLoaded':
+    'TinyWhoop demo loaded: BF 4.5 backup + 60 Hz stick capture; tremor is disabled and CMV is degraded by design.',
+
+  'health.msg.noTimestampsForValidity':
+    'No stream timestamps available to verify signal validity.',
+  'health.msg.nonMonotonicTimestamps': 'Stream timestamps are not strictly increasing.',
+  'health.msg.parseEvidenceUnavailable':
+    'Parse evidence unavailable; frame validity cannot be verified.',
+  'health.msg.tooManyMalformed': 'More than 10% of frames are malformed.',
+  'health.msg.minorParseIssues': 'Minor parse issues present in the log.',
+  'health.msg.timestampsClean':
+    'Timestamps are monotonic and no parse issues were recorded.',
+  'health.msg.noTimelineForDropouts':
+    'No stream timeline available to measure log dropouts.',
+  'health.msg.noValidIntervals': 'No valid frame intervals to measure dropouts.',
+  'health.msg.gapOver1s': 'A log gap longer than 1.0 s was found.',
+  'health.msg.lostTimeOver5': 'Lost-time share exceeds 5%.',
+  'health.msg.lostTimeOver05': 'Lost-time share exceeds 0.5%.',
+  'health.msg.noDropouts': 'No significant log dropouts detected.',
+  'health.msg.noGyroForClipping': 'No GyroStream available to evaluate clipping.',
+  'health.msg.gyroScaleUnverified':
+    'Gyro full scale is missing or unverified (V-8); clipping cannot be evaluated.',
+  'health.msg.noInFlightClippingSamples':
+    'No in-flight samples available to evaluate clipping.',
+  'health.msg.gyroSaturation':
+    'Gyro saturation in more than 0.1% of in-flight samples.',
+  'health.msg.gyroSampleAtClip':
+    'At least one in-flight gyro sample reached the clipping threshold.',
+  'health.msg.noGyroSampleAtClip':
+    'No in-flight gyro sample reached the clipping threshold.',
+  'health.msg.noMotorStreamSat':
+    'No MotorStream available (V-8 motor normalization unverified or absent).',
+  'health.msg.noInFlightMotorSamples': 'No in-flight motor samples available.',
+  'health.msg.motorSatOver2':
+    'Motor outputs at or above 0.98 in more than 2% of in-flight samples.',
+  'health.msg.motorSatOver05':
+    'Motor outputs at or above 0.98 in more than 0.5% of in-flight samples.',
+  'health.msg.motorBelowSat':
+    'Motor outputs stay below the saturation threshold in flight.',
+  'health.msg.hoverNoMotorStream': 'Hover is labeled but no MotorStream is available.',
+  'health.msg.hoverTooShort': 'Confirmed Hover time is below 1.0 s.',
+  'health.msg.hoverNoMotorSamples':
+    'No motor samples inside the confirmed Hover segments.',
+  'health.msg.motorImbalanceFail':
+    'Per-motor mean spread in Hover reaches the failure threshold.',
+  'health.msg.motorImbalanceCaution':
+    'Per-motor mean spread in Hover reaches the caution threshold.',
+  'health.msg.motorImbalanceOk': 'Per-motor means in Hover are balanced.',
+  'health.msg.noGyroForVibration':
+    'No GyroStream available to evaluate vibration.',
+  'health.msg.vibrationUnavailable': 'Vibration spectrum unavailable: {reasons}.',
+  'health.msg.vibrationRmsFail':
+    'Band RMS exceeds 500 deg/s on at least one axis.',
+  'health.msg.vibrationRmsCaution':
+    'Band RMS exceeds 200 deg/s on at least one axis.',
+  'health.msg.vibrationPeak':
+    'A narrowband peak with at least 12 dB prominence was found.',
+  'health.msg.vibrationOk':
+    'Vibration band RMS and peak prominence stay within thresholds.',
+  'health.msg.motorPolesMatches': 'motor_poles matches the profile expectation.',
+  'health.msg.motorPolesDiffers':
+    'motor_poles differs from the profile expectation; review before RPM-filter advice.',
+  'health.msg.motorPolesUnknownProfile':
+    'Profile unknown; no motor_poles expectation can be compared.',
+  'health.msg.motorPolesMissing':
+    'motor_poles is missing from the hardware audit.',
+  'health.msg.motorPolesMatchesHint': 'motor_poles matches the profile hint',
+  'health.msg.motorPolesStatus': 'motor_poles status: {status}',
+
+  'health.threshold.signalValidity':
+    'non-monotonic time or >10% malformed frames fails',
+  'health.threshold.signalValidityMalformed': '> 10% malformed frames fails',
+  'health.threshold.signalValidityIssue': 'any parse issue is a caution',
+  'health.threshold.logDropouts':
+    'gap > max(100 ms, 10x median interval); >5% lost time or any gap >1.0 s fails',
+  'health.threshold.gyroClipping':
+    '>= 0.98 x full scale in >0.1% of in-flight samples fails; any sample cautions',
+  'health.threshold.motorSaturation':
+    '>= 0.98 in >2% of in-flight samples fails; >0.5% cautions',
+  'health.threshold.motorImbalance':
+    'per-motor mean spread over confirmed Hover (>=1 s total): >=0.15 fails, >=0.08 cautions',
+  'health.threshold.vibration':
+    '40 Hz-0.45 fs RMS >500 deg/s fails; >200 deg/s or peak prominence >=12 dB cautions',
+  'health.threshold.motorPoles':
+    'missing = insufficient-data; mismatch vs profile expectation = caution',
+
+  'power.hint.missingSagComp':
+    'vbat_sag_compensation is absent from the backup; sag compensation cannot be audited.',
+  'power.hint.missingSagCompShort': 'vbat_sag_compensation is absent from the backup.',
+  'power.hint.sagWithCompOff':
+    'Per-cell sag is {sag} V while vbat_sag_compensation = 0. Compensation is off; the throttle response will droop under load.',
+  'power.hint.compActive':
+    'vbat_sag_compensation = {value} is active. It boosts throttle under sag; it does not add battery power.',
+  'power.hint.tpaDisabled':
+    'tpa_rate = 0: TPA is disabled (0 is a valid value, not a missing one).',
+  'power.hint.tpaHighRate':
+    'tpa_rate = {rate} with tpa_breakpoint = {breakpoint}: attenuation starts early and strong. Check that it does not soften the whole throttle range.',
+  'power.hint.tpaIncomplete':
+    'tpa_mode / tpa_rate / tpa_breakpoint are incomplete in the backup; TPA cannot be audited.',
+  'power.hint.thrustLinearHigh':
+    'thrust_linear = {value} is high: low throttle gets a large boost. Verify hover feel before raising it further.',
+  'power.note.maxCell': 'Full-charge ceiling for this chemistry.',
+  'power.note.warningCell': 'Conservative 1S warning under sag; review before enabling.',
+  'power.note.minCell': 'Conservative 1S floor; review before enabling.',
+  'power.warn.voltageSag1s':
+    '1S voltage sags hard under load: 3.5 V/cell can appear at hover. Treat the warning/min values as starting points.',
+  'power.warn.motorPoles':
+    'motor_poles must match the motor datasheet; a wrong value breaks RPM-filter math.',
+
+  'migration.error.sameTarget':
+    'Source and target firmware are the same; pick a different target.',
+  'migration.error.unsupportedPair':
+    'Only BF 4.5 <-> 2025.12/2026.12+ migration is supported.',
+  'migration.error.noVersionHeader':
+    'No `# version` header found. Paste the full `diff all` output so the source firmware can be checked.',
+  'migration.error.sourceFamily':
+    'Source version {version} is {family}, not the selected {from}. Rules for {from} were not applied.',
+  'migration.warn.saveRemoved':
+    'The source contained `save`; it was removed. Paste, review, then save yourself.',
+  'migration.warn.feedforwardConflict':
+    '{section}: feedforward_jitter_factor = {jitter} and feedforward_transition = {transition} are both active. Recommended: set feedforward_transition = 0.',
+  'migration.header.upgrade2026':
+    'Upgrading to 2026.12 resets settings to defaults. Re-apply this script after the upgrade.',
+  'migration.header.pidUnits':
+    'The 2026.12 PID tab shows physical units, not raw CLI values. Do not confuse the two ([VERIFY] raw CLI mapping).',
+  'migration.header.dMovedForward':
+    'D-term values were moved (not just renamed). Review every d_* / d_max_* line.',
+  'migration.header.dMovedBack':
+    'D-term values were moved back to the 4.5 d_min_* / d_* layout. Review every line.',
+  'migration.msg.dynamicDOff':
+    'Dynamic D was off; naive swap would zero out active D!',
+  'migration.msg.baseFloorToD':
+    'Base D (floor) moves to d_*; peak D moves to d_max_*.',
+  'migration.msg.dMaxOff':
+    'D Max was off; the active D stays in d_* and is not zeroed.',
+  'migration.msg.baseFloorToDMin':
+    'Base D (floor) moves to d_min_*; D Max moves to d_*.',
+  'migration.msg.debugRemoved': 'debug_mode = GYRO_SCALED was removed in 2025.12+.',
+  'migration.msg.gyroScaledReplacement':
+    'GYRO_SCALED no longer exists. In 2025.12+ MULTI_GYRO_SCALED is the replacement; it is not substituted automatically, so review it manually.',
+  'migration.msg.alignmentVerify':
+    'Gyro/board alignment and runtime alignment are [VERIFY] across families. Confirm the physical orientation after the upgrade.',
+  'migration.msg.renamedFamilies': 'Key renamed between families.',
+  'migration.msg.renamedIdle':
+    'Renamed. Default 550 (700 on brushed) applies only when the key is absent; the pasted value is kept.',
+  'migration.msg.wrongFamilyDPair':
+    '{key} belongs to the other firmware family. Check this dump and the D pair manually.',
+  'migration.msg.wrongFamilyKey':
+    '{key} belongs to the other firmware family. Check whether this dump is mixed-version.',
+  'migration.msg.unexpectedDKey': 'Unexpected D key for this firmware family; not migrated.',
+  'migration.msg.incompleteDPair':
+    'Only one key of the D pair is in the diff. The other may equal its default and be omitted. Run `dump all` or check the D pair by hand.',
+  'migration.msg.incompleteDPairReview':
+    'Incomplete D pair; run `dump all` or verify both D values manually.',
+  'migration.msg.invalidDPair':
+    'The D pair is not a finite non-negative number. Nothing was migrated.',
+  'migration.msg.nonNumericD': 'Non-numeric or negative D value; not migrated.',
+  'migration.msg.unexpectedKey': 'Unexpected key for this firmware family; not renamed.',
+  'migration.msg.defaultSmooth45ToModern':
+    'Default changed from 25 (4.5) to 65 (2025.12+).',
+  'migration.msg.defaultAveraging45ToModern':
+    'Default changed from OFF (4.5) to 2_POINT (2025.12+).',
+  'migration.msg.defaultSmoothModernTo45':
+    'Default changed from 65 (2025.12+) to 25 (4.5).',
+  'migration.msg.defaultAveragingModernTo45':
+    'Default changed from 2_POINT (2025.12+) to OFF (4.5).',
+  'migration.msg.carriedFrom45Smooth': 'Carried from 4.5. Default is now 65, not 25.',
+  'migration.msg.carriedFrom45Averaging':
+    'Carried from 4.5. Default is now 2_POINT, not OFF.',
+  'migration.msg.carriedTo45Smooth': 'Carried to 4.5. Default is now 25, not 65.',
+  'migration.msg.carriedTo45Averaging':
+    'Carried to 4.5. Default is now OFF, not 2_POINT.',
+  'migration.allProfiles': 'all profiles',
 } as const;
 
 export type MessageKey = keyof typeof en;

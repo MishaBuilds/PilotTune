@@ -1117,4 +1117,212 @@ export const ru: Messages = {
   'maneuver.punch-outs': 'Punch-outs',
   'maneuver.split-s': 'Split-S',
   'maneuver.land': 'Посадка',
+
+  'common.panelLoading': 'Загрузка панели…',
+  'common.panelLoadFailed':
+    'Не удалось загрузить панель. Проверьте соединение или перезагрузите страницу.',
+  'common.reload': 'Перезагрузить',
+
+  'profile.5-inch-racing': '5" гонка',
+  'profile.5-inch-freestyle': '5" фристайл',
+  'profile.tinywhoop-1s': '1S TinyWhoop',
+  'profile.unknown': 'неизвестно',
+
+  'fleet.bandFrame': 'Рама / пропвош',
+  'fleet.bandMotor': 'Мотор',
+
+  'conductor.checklistTitle': 'Тест-пак PilotTune — {preset}',
+  'conductor.totalLine': 'Всего: {total}',
+  'conductor.safetyLine': 'Безопасность: {note}',
+  'conductor.afterLandingLine':
+    'После посадки: загрузите .bbl и `diff all` в «Полный цикл».',
+  'conductor.soundFallback':
+    'Голос недоступен на этом устройстве (нет голосов TTS). Используются только бипы.',
+
+  'capture.errorInvalidJson': 'Файл захвата — некорректный JSON.',
+  'capture.webhidUnsupported':
+    'WebHID недоступен в этом браузере; используйте адаптер Gamepad или импортируйте JSON захвата.',
+  'capture.webhidDenied':
+    'Доступ к WebHID отклонён; разрешите устройство в браузере и повторите.',
+  'capture.webhidNoDevice': 'HID-устройство не выбрано.',
+  'capture.warningUnknown':
+    'Частота уникальных обновлений стиков неизвестна (опросов: {polls}); тремор отключён, CMV помечен как ухудшенный.',
+  'capture.warningLowRate':
+    'Частота уникальных обновлений стиков {rate} Гц ниже {low} Гц; тремор отключён, CMV помечен как ухудшенный.',
+
+  'demo.error.backupRejected': 'Демо-бэкап отклонён гейтом версии прошивки.',
+  'demo.error.logNotParsed': 'Демо-лог не разобран; диагностика — в панели лога.',
+  'demo.notice.raceLoaded':
+    'Демо 5" Race загружено: согласованный бэкап и бинарный лог, сценарные демо-метки, анализ в Worker запущен.',
+  'demo.error.stickNotJson': 'Демо-захват стиков — некорректный JSON.',
+  'demo.notice.whoopLoaded':
+    'Демо TinyWhoop загружено: бэкап BF 4.5 и захват стиков 60 Гц; тремор отключён, CMV ухудшен по замыслу.',
+
+  'health.msg.noTimestampsForValidity':
+    'Нет меток времени потоков, чтобы проверить валидность сигнала.',
+  'health.msg.nonMonotonicTimestamps': 'Метки времени потока не строго возрастают.',
+  'health.msg.parseEvidenceUnavailable':
+    'Данные разбора недоступны; проверить валидность кадров нельзя.',
+  'health.msg.tooManyMalformed': 'Повреждено более 10% кадров.',
+  'health.msg.minorParseIssues': 'В логе есть мелкие проблемы разбора.',
+  'health.msg.timestampsClean':
+    'Метки времени монотонны, проблем разбора не зафиксировано.',
+  'health.msg.noTimelineForDropouts':
+    'Нет шкалы времени потоков, чтобы измерить пропуски в логе.',
+  'health.msg.noValidIntervals': 'Нет валидных интервалов между кадрами для оценки пропусков.',
+  'health.msg.gapOver1s': 'Найден разрыв в логе длиннее 1.0 с.',
+  'health.msg.lostTimeOver5': 'Доля потерянного времени превышает 5%.',
+  'health.msg.lostTimeOver05': 'Доля потерянного времени превышает 0.5%.',
+  'health.msg.noDropouts': 'Значимых пропусков в логе не обнаружено.',
+  'health.msg.noGyroForClipping': 'Нет GyroStream для оценки клиппинга.',
+  'health.msg.gyroScaleUnverified':
+    'Полная шкала гироскопа отсутствует или не проверена (V-8); клиппинг оценить нельзя.',
+  'health.msg.noInFlightClippingSamples': 'Нет выборок в полёте для оценки клиппинга.',
+  'health.msg.gyroSaturation': 'Насыщение гироскопа более чем в 0.1% выборок в полёте.',
+  'health.msg.gyroSampleAtClip':
+    'Хотя бы одна выборка гироскопа в полёте достигла порога клиппинга.',
+  'health.msg.noGyroSampleAtClip':
+    'Ни одна выборка гироскопа в полёте не достигла порога клиппинга.',
+  'health.msg.noMotorStreamSat':
+    'Нет MotorStream (нормализация моторов V-8 не проверена или отсутствует).',
+  'health.msg.noInFlightMotorSamples': 'Нет выборок моторов в полёте.',
+  'health.msg.motorSatOver2':
+    'Выходы моторов на уровне 0.98 и выше более чем в 2% выборок в полёте.',
+  'health.msg.motorSatOver05':
+    'Выходы моторов на уровне 0.98 и выше более чем в 0.5% выборок в полёте.',
+  'health.msg.motorBelowSat': 'Выходы моторов в полёте остаются ниже порога насыщения.',
+  'health.msg.hoverNoMotorStream': 'Зависание размечено, но MotorStream недоступен.',
+  'health.msg.hoverTooShort': 'Подтверждённое время зависания меньше 1.0 с.',
+  'health.msg.hoverNoMotorSamples':
+    'Нет выборок моторов внутри подтверждённых сегментов зависания.',
+  'health.msg.motorImbalanceFail':
+    'Разброс средних по моторам в зависании достиг порога отказа.',
+  'health.msg.motorImbalanceCaution':
+    'Разброс средних по моторам в зависании достиг порога предупреждения.',
+  'health.msg.motorImbalanceOk': 'Средние по моторам в зависании сбалансированы.',
+  'health.msg.noGyroForVibration': 'Нет GyroStream для оценки вибраций.',
+  'health.msg.vibrationUnavailable': 'Спектр вибраций недоступен: {reasons}.',
+  'health.msg.vibrationRmsFail':
+    'RMS полосы превышает 500 град/с хотя бы по одной оси.',
+  'health.msg.vibrationRmsCaution':
+    'RMS полосы превышает 200 град/с хотя бы по одной оси.',
+  'health.msg.vibrationPeak':
+    'Найден узкополосный пик с выраженностью не менее 12 дБ.',
+  'health.msg.vibrationOk': 'RMS вибраций и выраженность пиков в пределах порогов.',
+  'health.msg.motorPolesMatches': 'motor_poles совпадает с ожиданием профиля.',
+  'health.msg.motorPolesDiffers':
+    'motor_poles отличается от ожидания профиля; проверьте перед советами по RPM-фильтру.',
+  'health.msg.motorPolesUnknownProfile':
+    'Профиль неизвестен; сравнить motor_poles с ожиданием нельзя.',
+  'health.msg.motorPolesMissing': 'motor_poles отсутствует в аудите железа.',
+  'health.msg.motorPolesMatchesHint': 'motor_poles совпадает с подсказкой профиля.',
+  'health.msg.motorPolesStatus': 'статус motor_poles: {status}',
+
+  'health.threshold.signalValidity':
+    'не возрастающее время или >10% повреждённых кадров — отказ',
+  'health.threshold.signalValidityMalformed': '> 10% повреждённых кадров — отказ',
+  'health.threshold.signalValidityIssue': 'любая проблема разбора — предупреждение',
+  'health.threshold.logDropouts':
+    'разрыв > max(100 мс, 10× медианного интервала); потеря >5% времени или разрыв >1.0 с — отказ',
+  'health.threshold.gyroClipping':
+    '>= 0.98 от полной шкалы в >0.1% выборок в полёте — отказ; любая выборка — предупреждение',
+  'health.threshold.motorSaturation':
+    '>= 0.98 в >2% выборок в полёте — отказ; >0.5% — предупреждение',
+  'health.threshold.motorImbalance':
+    'разброс средних по моторам в подтверждённом Hover (>=1 с всего): >=0.15 — отказ, >=0.08 — предупреждение',
+  'health.threshold.vibration':
+    '40 Гц–0.45 fs RMS >500 град/с — отказ; >200 град/с или выраженность пика >=12 дБ — предупреждение',
+  'health.threshold.motorPoles':
+    'отсутствует = недостаточно данных; расхождение с ожиданием профиля = предупреждение',
+
+  'power.hint.missingSagComp':
+    'vbat_sag_compensation отсутствует в бэкапе; компенсацию просадки нельзя проверить.',
+  'power.hint.missingSagCompShort': 'vbat_sag_compensation отсутствует в бэкапе.',
+  'power.hint.sagWithCompOff':
+    'Просадка на банку {sag} В при vbat_sag_compensation = 0. Компенсация выключена; отклик газа просядет под нагрузкой.',
+  'power.hint.compActive':
+    'vbat_sag_compensation = {value} активна. Она поднимает газ при просадке, но не добавляет ёмкость батареи.',
+  'power.hint.tpaDisabled':
+    'tpa_rate = 0: TPA отключена (0 — реальное значение, а не отсутствие).',
+  'power.hint.tpaHighRate':
+    'tpa_rate = {rate} при tpa_breakpoint = {breakpoint}: ослабление начинается рано и сильно. Проверьте, что оно не смягчает весь диапазон газа.',
+  'power.hint.tpaIncomplete':
+    'tpa_mode / tpa_rate / tpa_breakpoint неполны в бэкапе; TPA нельзя проверить.',
+  'power.hint.thrustLinearHigh':
+    'thrust_linear = {value} высоко: малый газ получает большой подъём. Проверьте ощущение в зависании, прежде чем повышать дальше.',
+  'power.note.maxCell': 'Потолок полного заряда для этой химии.',
+  'power.note.warningCell':
+    'Консервативное предупреждение 1S под просадкой; проверьте перед включением.',
+  'power.note.minCell': 'Консервативный нижний порог 1S; проверьте перед включением.',
+  'power.warn.voltageSag1s':
+    '1S сильно проседает под нагрузкой: 3.5 В/банку возможны уже в зависании. Считайте пороги предупреждения и минимума отправной точкой.',
+  'power.warn.motorPoles':
+    'motor_poles должен совпадать с даташитом мотора; неверное значение ломает расчёт RPM-фильтра.',
+
+  'migration.error.sameTarget':
+    'Исходная и целевая прошивки совпадают; выберите другую цель.',
+  'migration.error.unsupportedPair':
+    'Поддерживается только миграция BF 4.5 ↔ 2025.12/2026.12+.',
+  'migration.error.noVersionHeader':
+    'Заголовок `# version` не найден. Вставьте полный вывод `diff all`, чтобы проверить исходную прошивку.',
+  'migration.error.sourceFamily':
+    'Версия источника {version} — это {family}, а не выбранная {from}. Правила для {from} не применялись.',
+  'migration.warn.saveRemoved':
+    'В исходнике была строка `save`; она удалена. Вставьте, проверьте и сохраните сами.',
+  'migration.warn.feedforwardConflict':
+    '{section}: feedforward_jitter_factor = {jitter} и feedforward_transition = {transition} активны одновременно. Рекомендуется: set feedforward_transition = 0.',
+  'migration.header.upgrade2026':
+    'Обновление до 2026.12 сбрасывает настройки на умолчания. Примените этот скрипт заново после обновления.',
+  'migration.header.pidUnits':
+    'Вкладка PID 2026.12 показывает физические единицы, а не сырые CLI-значения. Не путайте их ([VERIFY] сопоставление сырого CLI).',
+  'migration.header.dMovedForward':
+    'Значения D-term перенесены (не просто переименованы). Проверьте каждую строку d_* / d_max_*.',
+  'migration.header.dMovedBack':
+    'Значения D-term перенесены обратно в раскладку 4.5 d_min_* / d_*. Проверьте каждую строку.',
+  'migration.msg.dynamicDOff':
+    'Dynamic D был выключен; наивная перестановка обнулила бы активный D!',
+  'migration.msg.baseFloorToD':
+    'Базовый D (пол) переходит в d_*; пиковый D — в d_max_*.',
+  'migration.msg.dMaxOff':
+    'D Max был выключен; активный D остаётся в d_* и не обнуляется.',
+  'migration.msg.baseFloorToDMin':
+    'Базовый D (пол) переходит в d_min_*; D Max — в d_*.',
+  'migration.msg.debugRemoved': 'debug_mode = GYRO_SCALED удалён в 2025.12+.',
+  'migration.msg.gyroScaledReplacement':
+    'GYRO_SCALED больше не существует. В 2025.12+ замена — MULTI_GYRO_SCALED; она не подставляется автоматически, проверьте вручную.',
+  'migration.msg.alignmentVerify':
+    'Выравнивание гироскопа/платы и runtime-выравнивание — [VERIFY] между семействами. Подтвердите физическую ориентацию после обновления.',
+  'migration.msg.renamedFamilies': 'Ключ переименован между семействами.',
+  'migration.msg.renamedIdle':
+    'Переименовано. Умолчание 550 (700 на щёточных) действует только при отсутствии ключа; вставленное значение сохраняется.',
+  'migration.msg.wrongFamilyDPair':
+    '{key} относится к другому семейству прошивок. Проверьте дамп и пару D вручную.',
+  'migration.msg.wrongFamilyKey':
+    '{key} относится к другому семейству прошивок. Проверьте, не смешан ли дамп.',
+  'migration.msg.unexpectedDKey':
+    'Неожиданный ключ D для этого семейства; не мигрирован.',
+  'migration.msg.incompleteDPair':
+    'В diff только один ключ из пары D. Второй может совпадать с умолчанием и быть опущен. Запустите `dump all` или проверьте пару D вручную.',
+  'migration.msg.incompleteDPairReview':
+    'Неполная пара D; запустите `dump all` или проверьте оба значения D вручную.',
+  'migration.msg.invalidDPair':
+    'Пара D не является конечным неотрицательным числом. Ничего не мигрировано.',
+  'migration.msg.nonNumericD': 'Нечисловое или отрицательное значение D; не мигрировано.',
+  'migration.msg.unexpectedKey':
+    'Неожиданный ключ для этого семейства; не переименован.',
+  'migration.msg.defaultSmooth45ToModern':
+    'Умолчание изменилось с 25 (4.5) на 65 (2025.12+).',
+  'migration.msg.defaultAveraging45ToModern':
+    'Умолчание изменилось с OFF (4.5) на 2_POINT (2025.12+).',
+  'migration.msg.defaultSmoothModernTo45':
+    'Умолчание изменилось с 65 (2025.12+) на 25 (4.5).',
+  'migration.msg.defaultAveragingModernTo45':
+    'Умолчание изменилось с 2_POINT (2025.12+) на OFF (4.5).',
+  'migration.msg.carriedFrom45Smooth': 'Перенесено из 4.5. Теперь умолчание 65, а не 25.',
+  'migration.msg.carriedFrom45Averaging':
+    'Перенесено из 4.5. Теперь умолчание 2_POINT, а не OFF.',
+  'migration.msg.carriedTo45Smooth': 'Перенесено в 4.5. Теперь умолчание 25, а не 65.',
+  'migration.msg.carriedTo45Averaging':
+    'Перенесено в 4.5. Теперь умолчание OFF, а не 2_POINT.',
+  'migration.allProfiles': 'все профили',
 };

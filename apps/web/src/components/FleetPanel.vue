@@ -15,6 +15,11 @@ import {
 import { buildProjectExport } from '../lib/session-record';
 import { buildWearDemoSessions } from '../lib/fleet-wear-demo';
 import { useI18n, type MessageKey } from '../lib/i18n';
+import {
+  localizeFleetBand,
+  localizeMode,
+  localizeProfile,
+} from '../lib/i18n/dynamic';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
@@ -290,7 +295,7 @@ onMounted(() => {
           <label class="field field-narrow">
             <span>{{ t('fleet.class') }}</span>
             <select v-model="newQuadClass">
-              <option v-for="id in QUAD_CLASSES" :key="id" :value="id">{{ id }}</option>
+              <option v-for="id in QUAD_CLASSES" :key="id" :value="id">{{ localizeProfile(id) }}</option>
             </select>
           </label>
           <label class="field">
@@ -352,7 +357,7 @@ onMounted(() => {
                 {{ quad.name }}
                 <span v-if="quad.notes !== ''" class="empty">· {{ quad.notes }}</span>
               </th>
-              <td>{{ quad.craftClass }}</td>
+              <td>{{ localizeProfile(quad.craftClass) }}</td>
               <td>{{ quadSessions(quad.id).length }}</td>
               <td>
                 <button type="button" class="btn btn-quiet" @click="deleteQuad(quad)">
@@ -380,7 +385,7 @@ onMounted(() => {
             <tr v-for="session in sessions" :key="session.id">
               <th scope="row">{{ session.savedAt }}</th>
               <td>{{ quads.find((quad) => quad.id === session.quadId)?.name ?? session.quadId }}</td>
-              <td>{{ session.record.mode }} / {{ session.record.profile }}</td>
+              <td>{{ localizeMode(session.record.mode) }} / {{ localizeProfile(session.record.profile) }}</td>
               <td>{{ session.fft === null ? t('fleet.fftNone') : t('fleet.fftSnapshot') }}</td>
               <td>
                 <button type="button" class="btn btn-quiet" @click="selectedSession = session">
@@ -398,7 +403,7 @@ onMounted(() => {
           <h3>{{ t('fleet.openedTitle') }}</h3>
           <dl class="kv">
             <div><dt>{{ t('fleet.colSaved') }}</dt><dd>{{ selectedSession.savedAt }}</dd></div>
-            <div><dt>{{ t('fleet.modeProfile') }}</dt><dd>{{ selectedSession.record.mode }} / {{ selectedSession.record.profile }}</dd></div>
+            <div><dt>{{ t('fleet.modeProfile') }}</dt><dd>{{ localizeMode(selectedSession.record.mode) }} / {{ localizeProfile(selectedSession.record.profile) }}</dd></div>
             <div><dt>{{ t('fleet.planDeltas') }}</dt><dd>{{ selectedSession.record.plan?.deltas.length ?? 0 }}</dd></div>
           </dl>
           <details class="ui-disclosure">
@@ -453,7 +458,7 @@ onMounted(() => {
             :aria-label="t('fleet.chartAria')"
           >
             <div v-for="(delta, index) in compareResult.deltas" :key="index" class="wear-row">
-              <span class="wear-label">{{ delta.label }} · {{ delta.axis }}</span>
+              <span class="wear-label">{{ localizeFleetBand(delta.bandId, delta.label) }} · {{ delta.axis }}</span>
               <span class="wear-track">
                 <span
                   class="wear-fill"
@@ -480,7 +485,7 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr v-for="(delta, index) in compareResult.deltas" :key="index">
-                <th scope="row">{{ delta.label }}</th>
+                <th scope="row">{{ localizeFleetBand(delta.bandId, delta.label) }}</th>
                 <td>{{ delta.axis }}</td>
                 <td>{{ delta.previousDb === null ? '—' : delta.previousDb.toFixed(1) }}</td>
                 <td>{{ delta.currentDb === null ? '—' : delta.currentDb.toFixed(1) }}</td>

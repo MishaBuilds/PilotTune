@@ -95,8 +95,6 @@ import {
   type ProjectExport,
 } from '../lib/session-record.js';
 import { parseLogFile } from '../lib/parse-log.js';
-import { DEMO_RACE_BACKUP, DEMO_WHOOP_BACKUP, DEMO_WHOOP_STICK_JSON } from '../demo/demo-assets.js';
-import { DEMO_RACE_SEGMENTS, DEMO_WHOOP_QUESTIONNAIRE, demoRaceLogBytes } from '../demo/demo.js';
 
 export const MANEUVER_KINDS: readonly ManeuverKind[] = [
   'hover',
@@ -876,6 +874,9 @@ export const useSessionStore = defineStore('session', () => {
     demoError.value = null;
     demoNotice.value = null;
     try {
+      // Demo payloads are loaded on click so the Start bundle stays small.
+      const [{ DEMO_RACE_BACKUP }, { DEMO_RACE_SEGMENTS, demoRaceLogBytes }] =
+        await Promise.all([import('../demo/demo-assets.js'), import('../demo/demo.js')]);
       setMode('full-loop');
       setProfile('5-inch-racing');
       await loadBackupText(DEMO_RACE_BACKUP);
@@ -913,6 +914,10 @@ export const useSessionStore = defineStore('session', () => {
     demoError.value = null;
     demoNotice.value = null;
     try {
+      const [
+        { DEMO_WHOOP_BACKUP, DEMO_WHOOP_STICK_JSON },
+        { DEMO_WHOOP_QUESTIONNAIRE },
+      ] = await Promise.all([import('../demo/demo-assets.js'), import('../demo/demo.js')]);
       setMode('stick-first');
       setProfile('tinywhoop-1s');
       await loadBackupText(DEMO_WHOOP_BACKUP);

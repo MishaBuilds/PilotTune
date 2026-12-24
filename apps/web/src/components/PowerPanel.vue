@@ -14,6 +14,11 @@ import {
 } from '@pilottune/tuner-rules';
 import { copyText } from '../lib/clipboard';
 import { useI18n, type MessageKey } from '../lib/i18n';
+import {
+  localizePowerHint,
+  localizePowerPresetNote,
+  localizePowerPresetWarning,
+} from '../lib/i18n/dynamic';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
@@ -181,12 +186,12 @@ function formatCli(value: number | string | null): string {
               {{ item.active ? t('power.active') : t('power.guidance') }}
             </span>
             <code>{{ item.key }} = {{ item.value }}</code>
-            <span>{{ item.note }}</span>
+            <span>{{ localizePowerPresetNote(item.note) }}</span>
           </li>
         </ul>
 
         <div v-for="warning in preset.warnings" :key="warning" class="alert alert-caution" role="status">
-          {{ warning }}
+          {{ localizePowerPresetWarning(warning) }}
         </div>
 
         <div class="row">
@@ -349,7 +354,7 @@ function formatCli(value: number | string | null): string {
                 <span :class="hint.severity === 'caution' ? 'chip chip-caution' : 'chip'">
                   {{ hint.code }}
                 </span>
-                <span>{{ hint.message }}</span>
+                <span>{{ localizePowerHint(hint.code, hint.message) }}</span>
               </li>
             </ul>
           </template>

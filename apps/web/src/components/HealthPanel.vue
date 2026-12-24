@@ -4,6 +4,7 @@ import type { MechanicalHealthReport } from '@pilottune/dsp-engine';
 import { stickFirstHealthReport } from '@pilottune/tuner-rules';
 import { statusChipClass } from '../lib/format';
 import { useI18n, type MessageKey } from '../lib/i18n';
+import { localizeHealthMessage, localizeHealthThreshold } from '../lib/i18n/dynamic';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
@@ -59,9 +60,9 @@ const report = computed<MechanicalHealthReport | null>(() => {
             <tr v-for="check in report.checks" :key="check.code">
               <th scope="row">{{ check.code }}</th>
               <td><span :class="statusChipClass(check.status)">{{ statusText(check.status) }}</span></td>
-              <td>{{ check.measured ?? '—' }}</td>
-              <td>{{ check.threshold ?? '—' }}</td>
-              <td>{{ check.message }}</td>
+              <td>{{ check.measured ?? '-' }}</td>
+              <td>{{ localizeHealthThreshold(check.threshold) }}</td>
+              <td>{{ localizeHealthMessage(check.message) }}</td>
             </tr>
           </tbody>
         </table>

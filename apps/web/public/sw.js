@@ -12,7 +12,7 @@
 /* eslint-disable no-undef -- service worker globals (self, caches) are
    provided by the browser; the shared eslint config has no serviceworker
    globals entry and the root config is out of scope for this PR. */
-const CACHE = 'pilottune-shell-v5';
+const CACHE = 'pilottune-shell-v6';
 const SCOPE = new URL('./', self.location);
 const SHELL = SCOPE.href;
 const PRECACHE = [SHELL, new URL('favicon.svg', SCOPE).href, new URL('manifest.webmanifest', SCOPE).href];
@@ -53,7 +53,7 @@ self.addEventListener('fetch', (event) => {
       if (request.mode === 'navigate') {
         try {
           const response = await fetch(request);
-          if (response.ok) cache.put(SHELL, response.clone());
+          if (response.ok) await cache.put(SHELL, response.clone());
           return response;
         } catch (error) {
           const shell = await cache.match(SHELL, { ignoreSearch: true });
@@ -64,7 +64,9 @@ self.addEventListener('fetch', (event) => {
       const hit = await cache.match(request, { ignoreSearch: true });
       if (hit !== undefined) return hit;
       const response = await fetch(request);
-      if (response.ok) cache.put(request, response.clone());
+      // Await the put so an immediately following offline reload (including
+      // lazy async chunks fetched just before going offline) finds the asset.
+      if (response.ok && response.type === 'basic') await cache.put(request, response.clone());
       return response;
     })(),
   );

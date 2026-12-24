@@ -1,31 +1,63 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  type Component,
+} from 'vue';
 import type { CraftProfile, TuneMode } from '@pilottune/tuner-rules';
+import AsyncPanelState from './components/AsyncPanelState.vue';
 import BackupPanel from './components/BackupPanel.vue';
-import ConductorPanel from './components/ConductorPanel.vue';
-import CurvesPanel from './components/CurvesPanel.vue';
-import DnaTransferPanel from './components/DnaTransferPanel.vue';
-import FcConnectPanel from './components/FcConnectPanel.vue';
 import FftPanel from './components/FftPanel.vue';
-import FleetPanel from './components/FleetPanel.vue';
 import HealthPanel from './components/HealthPanel.vue';
 import LogPanel from './components/LogPanel.vue';
-import MigrationPanel from './components/MigrationPanel.vue';
 import PilotMetricsPanel from './components/PilotMetricsPanel.vue';
 import PlanPanel from './components/PlanPanel.vue';
-import PowerPanel from './components/PowerPanel.vue';
 import SameSessionCard from './components/SameSessionCard.vue';
-import ShareCardPanel from './components/ShareCardPanel.vue';
 import StepResponsePanel from './components/StepResponsePanel.vue';
 import StickFirstPanel from './components/StickFirstPanel.vue';
 import TimelinePanel from './components/TimelinePanel.vue';
-import TrainerPanel from './components/TrainerPanel.vue';
 import { readShareHash, type ShareDecodeResult } from './lib/config-card';
 import { downloadTextFile } from './lib/clipboard';
 import { formatHz, formatValue } from './lib/format';
 import { useI18n, type MessageKey } from './lib/i18n';
+import { localizeDemoMessage, localizeProfile } from './lib/i18n/dynamic';
 import { useAppStore } from './stores/app';
 import { useSessionStore } from './stores/session';
+
+const AsyncPanelLoading = defineComponent({
+  name: 'AsyncPanelLoading',
+  setup: () => () => h(AsyncPanelState, { kind: 'loading' }),
+});
+const AsyncPanelError = defineComponent({
+  name: 'AsyncPanelError',
+  setup: () => () => h(AsyncPanelState, { kind: 'error' }),
+});
+
+function lazyPanel(loader: () => Promise<{ default: Component }>): Component {
+  return defineAsyncComponent({
+    loader,
+    loadingComponent: AsyncPanelLoading,
+    errorComponent: AsyncPanelError,
+    delay: 0,
+  });
+}
+
+// Secondary workspaces load on first use so Start stays small and instant.
+const CurvesPanel = lazyPanel(() => import('./components/CurvesPanel.vue'));
+const TrainerPanel = lazyPanel(() => import('./components/TrainerPanel.vue'));
+const DnaTransferPanel = lazyPanel(() => import('./components/DnaTransferPanel.vue'));
+const PowerPanel = lazyPanel(() => import('./components/PowerPanel.vue'));
+const MigrationPanel = lazyPanel(() => import('./components/MigrationPanel.vue'));
+const ConductorPanel = lazyPanel(() => import('./components/ConductorPanel.vue'));
+const FleetPanel = lazyPanel(() => import('./components/FleetPanel.vue'));
+const FcConnectPanel = lazyPanel(() => import('./components/FcConnectPanel.vue'));
+const ShareCardPanel = lazyPanel(() => import('./components/ShareCardPanel.vue'));
 
 type Section = 'start' | 'tune' | 'lab' | 'tools';
 type TuneStep = 1 | 2 | 3;
@@ -636,7 +668,7 @@ function sendShareToDna(): void {
           <div class="status-strip">
             <span class="status-item">
               <span class="status-label">{{ t('tune.statusClass') }}</span>
-              <strong>{{ store.profile }}</strong>
+              <strong>{{ localizeProfile(store.profile) }}</strong>
             </span>
             <span class="status-item">
               <span class="status-label">{{ t('tune.statusFirmware') }}</span>
@@ -661,10 +693,10 @@ function sendShareToDna(): void {
           </div>
 
           <p v-if="store.demoError !== null" class="alert alert-error" role="alert">
-            {{ store.demoError }}
+            {{ localizeDemoMessage(store.demoError) }}
           </p>
           <p v-else-if="store.demoNotice !== null" class="alert alert-caution" role="status">
-            {{ store.demoNotice }}
+            {{ localizeDemoMessage(store.demoNotice) }}
           </p>
 
           <template v-if="store.mode === 'full-loop'">
@@ -866,7 +898,7 @@ function sendShareToDna(): void {
             <label class="field field-narrow">
               <span>{{ t('plan.craftProfile') }}</span>
               <select :value="store.profile" @change="setProfile">
-                <option v-for="id in PROFILES" :key="id" :value="id">{{ id }}</option>
+                <option v-for="id in PROFILES" :key="id" :value="id">{{ localizeProfile(id) }}</option>
               </select>
             </label>
           </div>

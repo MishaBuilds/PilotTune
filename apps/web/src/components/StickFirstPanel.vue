@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { formatHz } from '../lib/format';
 import QuestionnaireForm from './QuestionnaireForm.vue';
 import { useI18n, type MessageKey } from '../lib/i18n';
+import { localizeCaptureMessage } from '../lib/i18n/dynamic';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
@@ -102,10 +103,10 @@ function onCaptureFile(event: Event): void {
         }}
       </p>
       <p v-if="store.captureError !== null" class="alert alert-error" role="alert">
-        {{ store.captureError }}
+        {{ localizeCaptureMessage(store.captureError) }}
       </p>
       <p v-if="store.captureWarning !== null" class="alert alert-caution" role="status">
-        {{ store.captureWarning }}
+        {{ localizeCaptureMessage(store.captureWarning) }}
       </p>
       <p v-if="store.captureInsufficient" class="alert alert-caution" role="status">
         {{ t('stickFirst.insufficient') }}
