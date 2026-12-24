@@ -2,10 +2,14 @@
 import { computed, ref } from 'vue';
 import type { FlightSegment, ManeuverKind } from '@pilottune/tuner-rules';
 import { MANEUVER_KINDS, useSessionStore } from '../stores/session';
-import { useI18n } from '../lib/i18n';
+import { useI18n, type MessageKey } from '../lib/i18n';
 
 const store = useSessionStore();
 const { t } = useI18n();
+
+function maneuverLabel(kind: string): string {
+  return t(`maneuver.${kind}` as MessageKey);
+}
 
 const addKind = ref<ManeuverKind>('hover');
 const addStart = ref('');
@@ -60,20 +64,20 @@ function onAdd(): void {
 }
 
 const lanes = computed(() => {
-  const t = store.timeline;
-  if (t === null) return [];
-  const stickUnit = t.stickNormalized ? 'norm' : 'raw';
+  const timeline = store.timeline;
+  if (timeline === null) return [];
+  const stickUnit = timeline.stickNormalized ? t('timeline.unitNorm') : t('timeline.unitRaw');
   return [
-    { label: 'Stick roll', unit: stickUnit, series: t.stick.roll },
-    { label: 'Stick pitch', unit: stickUnit, series: t.stick.pitch },
-    { label: 'Stick yaw', unit: stickUnit, series: t.stick.yaw },
-    { label: 'Throttle', unit: '0..1', series: t.stick.throttle },
-    { label: 'Setpoint roll', unit: 'deg/s', series: t.setpoint.roll },
-    { label: 'Setpoint pitch', unit: 'deg/s', series: t.setpoint.pitch },
-    { label: 'Setpoint yaw', unit: 'deg/s', series: t.setpoint.yaw },
-    { label: 'Gyro roll', unit: 'deg/s', series: t.gyro.roll },
-    { label: 'Gyro pitch', unit: 'deg/s', series: t.gyro.pitch },
-    { label: 'Gyro yaw', unit: 'deg/s', series: t.gyro.yaw },
+    { label: t('timeline.stickRoll'), unit: stickUnit, series: timeline.stick.roll },
+    { label: t('timeline.stickPitch'), unit: stickUnit, series: timeline.stick.pitch },
+    { label: t('timeline.stickYaw'), unit: stickUnit, series: timeline.stick.yaw },
+    { label: t('timeline.throttle'), unit: '0..1', series: timeline.stick.throttle },
+    { label: t('timeline.setpointRoll'), unit: t('common.degPerSec'), series: timeline.setpoint.roll },
+    { label: t('timeline.setpointPitch'), unit: t('common.degPerSec'), series: timeline.setpoint.pitch },
+    { label: t('timeline.setpointYaw'), unit: t('common.degPerSec'), series: timeline.setpoint.yaw },
+    { label: t('timeline.gyroRoll'), unit: t('common.degPerSec'), series: timeline.gyro.roll },
+    { label: t('timeline.gyroPitch'), unit: t('common.degPerSec'), series: timeline.gyro.pitch },
+    { label: t('timeline.gyroYaw'), unit: t('common.degPerSec'), series: timeline.gyro.yaw },
   ].filter((lane) => lane.series.t.length > 0);
 });
 
@@ -94,14 +98,13 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
     <div class="panel-head">
       <h2 id="timeline-title">{{ t('panel.timeline') }}</h2>
       <span v-if="store.timeline !== null && !store.timeline.stickNormalized" class="chip chip-caution">
-        raw stick units (unverified scale)
+        {{ t('timeline.rawChip') }}
       </span>
     </div>
 
     <div class="panel-body">
       <p v-if="store.timeline === null" class="empty">
-        No log parsed yet. Label the eight maneuvers after the log loads; only confirmed labels
-        feed analysis and tuning.
+        {{ t('timeline.empty') }}
       </p>
 
       <template v-else>
@@ -109,7 +112,7 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
           :viewBox="`0 0 960 ${chartHeight}`"
           class="timeline-svg"
           role="img"
-          aria-label="Downsampled stick, setpoint, and gyro overview with segment overlay; each lane is auto-scaled and labeled with its unit and value range"
+          :aria-label="t('timeline.chartAria')"
         >
           <g v-for="(lane, index) in lanes" :key="lane.label">
             <text :x="8" :y="13 + index * 52" class="lane-label">
@@ -145,58 +148,56 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
           </text>
         </svg>
         <p class="chart-caption">
-          Time axis in seconds. Every lane is auto-scaled independently; the label shows the
-          unit and the value range. Solid band = confirmed segment, dashed = heuristic suggestion.
+          {{ t('timeline.caption') }}
         </p>
 
         <form class="row" @submit.prevent="onAdd">
           <label class="field field-narrow">
-            <span>Maneuver</span>
+            <span>{{ t('timeline.maneuver') }}</span>
             <select v-model="addKind">
-              <option v-for="kind in MANEUVER_KINDS" :key="kind" :value="kind">{{ kind }}</option>
+              <option v-for="kind in MANEUVER_KINDS" :key="kind" :value="kind">{{ maneuverLabel(kind) }}</option>
             </select>
           </label>
           <label class="field field-narrow">
-            <span>Start (s)</span>
+            <span>{{ t('timeline.startS') }}</span>
             <input v-model="addStart" type="number" min="0" :max="durationS" step="0.1" />
           </label>
           <label class="field field-narrow">
-            <span>End (s)</span>
+            <span>{{ t('timeline.endS') }}</span>
             <input v-model="addEnd" type="number" min="0" :max="durationS" step="0.1" />
           </label>
-          <button type="submit" class="btn">Add confirmed segment</button>
+          <button type="submit" class="btn">{{ t('timeline.addSegment') }}</button>
         </form>
 
-        <h3>Confirmed segments</h3>
+        <h3>{{ t('timeline.confirmedTitle') }}</h3>
         <p v-if="visibleSegments.length === 0" class="empty">
-          No confirmed segments yet. Analysis groups stay disabled until at least one segment is
-          confirmed.
+          {{ t('timeline.confirmedEmpty') }}
         </p>
         <div class="table-scroll">
           <table v-if="visibleSegments.length > 0" class="table">
           <thead>
             <tr>
-              <th scope="col">Kind</th>
-              <th scope="col">Start (s)</th>
-              <th scope="col">End (s)</th>
-              <th scope="col">Origin</th>
-              <th scope="col">Actions</th>
+              <th scope="col">{{ t('timeline.colKind') }}</th>
+              <th scope="col">{{ t('timeline.colStart') }}</th>
+              <th scope="col">{{ t('timeline.colEnd') }}</th>
+              <th scope="col">{{ t('timeline.colOrigin') }}</th>
+              <th scope="col">{{ t('timeline.colActions') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="segment in visibleSegments" :key="segment.id">
               <td>
                 <select
-                  aria-label="Segment kind"
+                  :aria-label="t('timeline.kindAria')"
                   :value="segment.kind"
                   @change="store.editSegment(segment.id, { kind: ($event.target as HTMLSelectElement).value as ManeuverKind })"
                 >
-                  <option v-for="kind in MANEUVER_KINDS" :key="kind" :value="kind">{{ kind }}</option>
+                  <option v-for="kind in MANEUVER_KINDS" :key="kind" :value="kind">{{ maneuverLabel(kind) }}</option>
                 </select>
               </td>
               <td>
                 <input
-                  aria-label="Segment start (s)"
+                  :aria-label="t('timeline.startAria')"
                   type="number"
                   step="0.1"
                   :value="segment.startS"
@@ -205,7 +206,7 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
               </td>
               <td>
                 <input
-                  aria-label="Segment end (s)"
+                  :aria-label="t('timeline.endAria')"
                   type="number"
                   step="0.1"
                   :value="segment.endS"
@@ -213,12 +214,12 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
                 />
               </td>
               <td>
-                <span v-if="segment.suggestedByHeuristic" class="chip chip-caution">heuristic</span>
-                <span v-else class="chip chip-ok">manual</span>
+                <span v-if="segment.suggestedByHeuristic" class="chip chip-caution">{{ t('timeline.heuristic') }}</span>
+                <span v-else class="chip chip-ok">{{ t('timeline.manual') }}</span>
               </td>
               <td>
                 <button type="button" class="btn btn-quiet" @click="store.removeSegment(segment.id)">
-                  Delete
+                  {{ t('timeline.delete') }}
                 </button>
               </td>
             </tr>
@@ -226,28 +227,28 @@ const visibleSegments = computed<readonly FlightSegment[]>(() => store.segments)
           </table>
         </div>
 
-        <h3>Heuristic suggestions</h3>
+        <h3>{{ t('timeline.hintsTitle') }}</h3>
         <p v-if="store.hints.length === 0" class="empty">
-          No unconfirmed suggestions. Suggestions never feed analysis until you accept them.
+          {{ t('timeline.hintsEmpty') }}
         </p>
         <ul v-if="store.hints.length > 0" class="hint-list">
           <li v-for="hint in store.hints" :key="hint.id" class="hint-item">
             <span>
               <code>{{ hint.kind }}</code>
-              {{ hint.startS.toFixed(2) }} s – {{ hint.endS.toFixed(2) }} s
+              {{ t('common.seconds', { value: hint.startS.toFixed(2) }) }} – {{ t('common.seconds', { value: hint.endS.toFixed(2) }) }}
               <span class="chip chip-caution">suggestedByHeuristic · {{ Math.round((hint.heuristicConfidence ?? 0) * 100) }}%</span>
             </span>
             <span class="row">
-              <button type="button" class="btn" @click="store.acceptHint(hint.id)">Accept</button>
+              <button type="button" class="btn" @click="store.acceptHint(hint.id)">{{ t('timeline.accept') }}</button>
               <button
                 type="button"
                 class="btn btn-quiet"
                 @click="store.editHintAsManual(hint.id)"
               >
-                Edit as manual
+                {{ t('timeline.editManual') }}
               </button>
               <button type="button" class="btn btn-quiet" @click="store.rejectHint(hint.id)">
-                Reject
+                {{ t('timeline.reject') }}
               </button>
             </span>
           </li>

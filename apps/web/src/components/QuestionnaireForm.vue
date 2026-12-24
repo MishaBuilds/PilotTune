@@ -6,27 +6,35 @@ import type {
   FlightSymptomQuestionnaire,
   SymptomSeverity,
 } from '@pilottune/tuner-rules';
+import { useI18n, type MessageKey } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
+const { t } = useI18n();
 
-const SYMPTOMS: readonly { id: FlightSymptomId; label: string }[] = [
-  { id: 'propwash', label: 'Propwash' },
-  { id: 'high-frequency-oscillation', label: 'High-frequency oscillation' },
-  { id: 'low-frequency-wobble', label: 'Low-frequency wobble' },
-  { id: 'hot-motors', label: 'Hot motors' },
-  { id: 'weak-punch', label: 'Weak punch' },
-  { id: 'yaw-twitch', label: 'Yaw twitch' },
-  { id: 'throttle-nonlinearity', label: 'Throttle nonlinearity' },
-  { id: 'desync-or-dropout', label: 'Desync or dropout' },
-  { id: 'other', label: 'Other' },
+const SYMPTOMS: readonly { id: FlightSymptomId; labelKey: MessageKey }[] = [
+  { id: 'propwash', labelKey: 'questionnaire.symptom.propwash' },
+  {
+    id: 'high-frequency-oscillation',
+    labelKey: 'questionnaire.symptom.high-frequency-oscillation',
+  },
+  { id: 'low-frequency-wobble', labelKey: 'questionnaire.symptom.low-frequency-wobble' },
+  { id: 'hot-motors', labelKey: 'questionnaire.symptom.hot-motors' },
+  { id: 'weak-punch', labelKey: 'questionnaire.symptom.weak-punch' },
+  { id: 'yaw-twitch', labelKey: 'questionnaire.symptom.yaw-twitch' },
+  {
+    id: 'throttle-nonlinearity',
+    labelKey: 'questionnaire.symptom.throttle-nonlinearity',
+  },
+  { id: 'desync-or-dropout', labelKey: 'questionnaire.symptom.desync-or-dropout' },
+  { id: 'other', labelKey: 'questionnaire.symptom.other' },
 ];
 
-const GOALS: readonly { id: FlightGoal; label: string }[] = [
-  { id: 'racing-precision', label: 'Racing precision' },
-  { id: 'freestyle-flow', label: 'Freestyle flow' },
-  { id: 'indoor-control', label: 'Indoor control' },
-  { id: 'other', label: 'Other' },
+const GOALS: readonly { id: FlightGoal; labelKey: MessageKey }[] = [
+  { id: 'racing-precision', labelKey: 'questionnaire.goal.racing-precision' },
+  { id: 'freestyle-flow', labelKey: 'questionnaire.goal.freestyle-flow' },
+  { id: 'indoor-control', labelKey: 'questionnaire.goal.indoor-control' },
+  { id: 'other', labelKey: 'questionnaire.goal.other' },
 ];
 
 // Checkbox-driven state: one severity per checked symptom, no duplicate ids
@@ -66,48 +74,48 @@ function save(): void {
 
 <template>
   <form class="panel-body" @submit.prevent="save">
-    <h3>Flight symptoms</h3>
+    <h3>{{ t('questionnaire.symptomsTitle') }}</h3>
     <fieldset class="symptom-grid">
-      <legend class="sr-only">Flight symptoms with severity</legend>
+      <legend class="sr-only">{{ t('questionnaire.symptomsLegend') }}</legend>
       <div v-for="symptom in SYMPTOMS" :key="symptom.id" class="symptom-row">
         <label class="check">
           <input v-model="checked[symptom.id]" type="checkbox" />
-          <span>{{ symptom.label }}</span>
+          <span>{{ t(symptom.labelKey) }}</span>
         </label>
         <template v-if="checked[symptom.id]">
           <label class="field field-narrow">
-            <span>Severity</span>
+            <span>{{ t('questionnaire.severity') }}</span>
             <select v-model="severity[symptom.id]">
-              <option value="mild">mild</option>
-              <option value="moderate">moderate</option>
-              <option value="severe">severe</option>
+              <option value="mild">{{ t('questionnaire.severity.mild') }}</option>
+              <option value="moderate">{{ t('questionnaire.severity.moderate') }}</option>
+              <option value="severe">{{ t('questionnaire.severity.severe') }}</option>
             </select>
           </label>
           <label class="field">
-            <span>Notes</span>
+            <span>{{ t('questionnaire.notes') }}</span>
             <input v-model="notes[symptom.id]" type="text" />
           </label>
         </template>
       </div>
     </fieldset>
 
-    <h3>Goals</h3>
+    <h3>{{ t('questionnaire.goalsTitle') }}</h3>
     <fieldset class="row">
-      <legend class="sr-only">Flight goals</legend>
+      <legend class="sr-only">{{ t('questionnaire.goalsLegend') }}</legend>
       <label v-for="goal in GOALS" :key="goal.id" class="check">
         <input v-model="goalState[goal.id]" type="checkbox" />
-        <span>{{ goal.label }}</span>
+        <span>{{ t(goal.labelKey) }}</span>
       </label>
     </fieldset>
 
     <label class="field">
-      <span>Other notes</span>
+      <span>{{ t('questionnaire.otherNotes') }}</span>
       <textarea v-model="otherNotes" rows="2"></textarea>
     </label>
 
     <div class="row">
-      <button type="submit" class="btn">Save questionnaire</button>
-      <span v-if="saved" class="chip chip-ok">saved</span>
+      <button type="submit" class="btn">{{ t('questionnaire.save') }}</button>
+      <span v-if="saved" class="chip chip-ok">{{ t('questionnaire.saved') }}</span>
     </div>
   </form>
 </template>

@@ -64,9 +64,9 @@ const ratesWarning = computed<string | null>(() => {
   const type = rates.value.ratesType;
   if (type === 'ACTUAL') return null;
   if (type === null) {
-    return 'rates_type is not in the backup or log header, so ACTUAL rates cannot be confirmed.';
+    return t('curves.ratesWarningNoType');
   }
-  return `rates_type = ${type}. This backup does not use ACTUAL rates, so no Actual Rates curve is drawn.`;
+  return t('curves.ratesWarningType', { type });
 });
 
 watch(axis, () => {
@@ -236,9 +236,7 @@ async function copyPreview(text: string): Promise<void> {
   if (text === '') return;
   const outcome = await copyText(text);
   copyNote.value =
-    outcome === 'copied'
-      ? 'Preview CLI copied. Preview only: save your diff all first.'
-      : 'Clipboard unavailable; select the preview text below.';
+    outcome === 'copied' ? t('curves.copyNoteCopied') : t('curves.copyNoteFallback');
 }
 </script>
 
@@ -251,15 +249,15 @@ async function copyPreview(text: string): Promise<void> {
 
     <div class="panel-body">
       <p v-if="store.backup === null" class="empty">
-        Load a gated `diff all` backup to read rates and throttle-curve settings.
+        {{ t('curves.empty') }}
       </p>
 
       <template v-else>
         <!-- ---------- Actual Rates ---------- -->
         <div class="row curve-row">
           <label class="field field-narrow">
-            <span>Axis</span>
-            <select v-model="axis" aria-label="Rates axis">
+            <span>{{ t('curves.axisLabel') }}</span>
+            <select v-model="axis" :aria-label="t('curves.axisAria')">
               <option v-for="name in RATE_AXES" :key="name" :value="name">{{ name }}</option>
             </select>
           </label>
@@ -274,10 +272,10 @@ async function copyPreview(text: string): Promise<void> {
             :viewBox="`0 0 ${RATES.w} ${RATES.h}`"
             class="curve-svg"
             role="img"
-            :aria-label="`Actual Rates curve for ${axis}: stick percent on the horizontal axis, degrees per second on the vertical axis. Solid line is current, dashed is preview. A heatmap strip under the plot shows time spent at each stick deflection, with the 30 to 70 percent MDI band outlined.`"
+            :aria-label="t('curves.ratesChartAria', { axis })"
           >
-            <text x="8" y="14" class="axis-label">deg/s</text>
-            <text :x="RATES.right" y="14" text-anchor="end" class="axis-label">Stick % →</text>
+            <text x="8" y="14" class="axis-label">{{ t('common.degPerSec') }}</text>
+            <text :x="RATES.right" y="14" text-anchor="end" class="axis-label">{{ t('common.stickPct') }}</text>
 
             <g aria-hidden="true">
               <line
@@ -327,11 +325,16 @@ async function copyPreview(text: string): Promise<void> {
             <polyline v-if="previewRatePath !== ''" :points="previewRatePath" class="curve-line curve-preview" />
 
             <text :x="RATES.left" :y="HEATMAP_TOP - 8" class="axis-label">
-              Stick deflection time-share · {{ axis }} · MDI band outlined
+              {{ t('curves.heatmapLabel', { axis }) }}
             </text>
             <g
               role="img"
-              :aria-label="`Deflection heatmap for ${axis}: ${axisZones.centerPct.toFixed(1)} percent below 30, ${axisZones.midPct.toFixed(1)} percent in the 30 to 70 MDI band, ${axisZones.edgePct.toFixed(1)} percent above 70.`"
+              :aria-label="t('curves.heatmapAria', {
+                axis,
+                center: axisZones.centerPct.toFixed(1),
+                mid: axisZones.midPct.toFixed(1),
+                edge: axisZones.edgePct.toFixed(1),
+              })"
             >
               <rect
                 v-for="(share, index) in axisBins"
@@ -358,26 +361,30 @@ async function copyPreview(text: string): Promise<void> {
           </svg>
 
           <p class="curve-legend" aria-hidden="true">
-            <span class="legend-swatch legend-current"></span> Current
-            <span class="legend-swatch legend-preview"></span> Preview (dashed)
+            <span class="legend-swatch legend-current"></span> {{ t('curves.legendCurrent') }}
+            <span class="legend-swatch legend-preview"></span> {{ t('curves.legendPreview') }}
           </p>
 
           <p v-if="deflection === null" class="empty">
-            Stick heatmap unavailable: the rcCommand scale is unverified. See Technical details.
+            {{ t('curves.heatmapUnavailable') }}
           </p>
           <p v-else class="empty">
-            MDI band 30–70%: {{ axisZones.midPct.toFixed(1) }}% of {{ axis }} active time ·
-            0–30% {{ axisZones.centerPct.toFixed(1) }}% · 70–100%
-            {{ axisZones.edgePct.toFixed(1) }}%.
+            {{
+              t('curves.mdiBand', {
+                axis,
+                mid: axisZones.midPct.toFixed(1),
+                center: axisZones.centerPct.toFixed(1),
+                edge: axisZones.edgePct.toFixed(1),
+              })
+            }}
           </p>
           <p class="chart-caption">
-            Roll/Pitch/Yaw only. Throttle (rcCommand[3]) is recorded <strong>after</strong> the
-            throttle curve, so it is not part of this stick-deflection heatmap.
+            {{ t('curves.heatmapCaptionBefore') }}<strong>{{ t('curves.heatmapCaptionAfterWord') }}</strong>{{ t('curves.heatmapCaptionAfter') }}
           </p>
 
           <div class="curve-controls">
             <label class="field">
-              <span>Center · rc_rate {{ effectiveAxis?.rcRate ?? '—' }}</span>
+              <span>{{ t('curves.centerLabel', { value: effectiveAxis?.rcRate ?? '—' }) }}</span>
               <input
                 type="range"
                 min="0"
@@ -385,12 +392,12 @@ async function copyPreview(text: string): Promise<void> {
                 step="1"
                 :value="effectiveAxis?.rcRate ?? 0"
                 :disabled="currentAxis === null"
-                aria-label="Preview center sensitivity, rc_rate"
+                :aria-label="t('curves.centerAria')"
                 @input="onRateInput('rcRate', $event)"
               />
             </label>
             <label class="field">
-              <span>Max · srate {{ effectiveAxis?.srate ?? '—' }}</span>
+              <span>{{ t('curves.maxLabel', { value: effectiveAxis?.srate ?? '—' }) }}</span>
               <input
                 type="range"
                 min="0"
@@ -398,12 +405,12 @@ async function copyPreview(text: string): Promise<void> {
                 step="1"
                 :value="effectiveAxis?.srate ?? 0"
                 :disabled="currentAxis === null"
-                aria-label="Preview maximum rate, srate"
+                :aria-label="t('curves.maxAria')"
                 @input="onRateInput('srate', $event)"
               />
             </label>
             <label class="field">
-              <span>Expo · {{ effectiveAxis?.expo ?? '—' }}%</span>
+              <span>{{ t('curves.expoLabel', { value: effectiveAxis?.expo ?? '—' }) }}</span>
               <input
                 type="range"
                 min="0"
@@ -411,7 +418,7 @@ async function copyPreview(text: string): Promise<void> {
                 step="1"
                 :value="effectiveAxis?.expo ?? 0"
                 :disabled="currentAxis === null"
-                aria-label="Preview rate expo percent"
+                :aria-label="t('curves.expoAria')"
                 @input="onRateInput('expo', $event)"
               />
             </label>
@@ -419,7 +426,7 @@ async function copyPreview(text: string): Promise<void> {
 
           <div class="row">
             <button type="button" class="btn btn-quiet" :disabled="ratesPreview === null" @click="resetRates">
-              Reset to current
+              {{ t('curves.reset') }}
             </button>
             <button
               type="button"
@@ -427,27 +434,27 @@ async function copyPreview(text: string): Promise<void> {
               :disabled="ratesPreviewText === ''"
               @click="copyPreview(ratesPreviewText)"
             >
-              Copy preview CLI
+              {{ t('curves.copyCli') }}
             </button>
-            <span class="chip chip-caution">preview only · save diff all first</span>
+            <span class="chip chip-caution">{{ t('common.previewOnly') }}</span>
           </div>
-          <pre v-if="ratesPreviewText !== ''" class="cli-preview" aria-label="Rates preview CLI">{{ ratesPreviewText }}</pre>
+          <pre v-if="ratesPreviewText !== ''" class="cli-preview" :aria-label="t('curves.ratesPreviewAria')">{{ ratesPreviewText }}</pre>
         </template>
 
         <!-- ---------- Throttle curve ---------- -->
-        <h3>Throttle curve</h3>
+        <h3>{{ t('curves.throttleTitle') }}</h3>
         <p v-if="currentThrottle === null" class="empty">
-          thr_mid or thr_expo is missing from the backup; no throttle curve is guessed.
+          {{ t('curves.throttleMissing') }}
         </p>
         <template v-else>
           <svg
             :viewBox="`0 0 ${THROTTLE.w} ${THROTTLE.h}`"
             class="curve-svg"
             role="img"
-            aria-label="Throttle curve: stick position on the horizontal axis, throttle output percent on the vertical axis. Solid line is current, dashed is preview."
+            :aria-label="t('curves.throttleChartAria')"
           >
-            <text x="8" y="14" class="axis-label">Throttle out %</text>
-            <text :x="THROTTLE.right" y="14" text-anchor="end" class="axis-label">Stick % →</text>
+            <text x="8" y="14" class="axis-label">{{ t('curves.throttleOut') }}</text>
+            <text :x="THROTTLE.right" y="14" text-anchor="end" class="axis-label">{{ t('common.stickPct') }}</text>
             <g aria-hidden="true">
               <line
                 v-for="tick in throttleTicks"
@@ -498,58 +505,60 @@ async function copyPreview(text: string): Promise<void> {
               class="curve-line curve-preview"
             />
 
-            <g v-if="hoverX !== null" role="img" :aria-label="hoverMarker?.note ?? 'thr_hover marker'">
+            <g v-if="hoverX !== null" role="img" :aria-label="hoverMarker?.note ?? t('curves.hoverMarker')">
               <title>{{ hoverMarker?.note }}</title>
               <line :x1="hoverX" :y1="THROTTLE.top" :x2="hoverX" :y2="THROTTLE.bottom" class="curve-hover" />
               <text :x="hoverX + 5" :y="THROTTLE.top + 12" class="axis-label">
-                thr_hover {{ rates.thrHover }} (unverified)
+                {{ t('curves.hoverValue', { value: rates.thrHover ?? '—' }) }}
               </text>
             </g>
           </svg>
 
           <p class="curve-legend" aria-hidden="true">
-            <span class="legend-swatch legend-current"></span> Current
-            <span class="legend-swatch legend-preview"></span> Preview (dashed)
+            <span class="legend-swatch legend-current"></span> {{ t('curves.legendCurrent') }}
+            <span class="legend-swatch legend-preview"></span> {{ t('curves.legendPreview') }}
           </p>
           <p class="empty">
-            thr_mid {{ currentThrottle.thrMid }} · thr_expo {{ currentThrottle.thrExpo }} ·
-            limit {{ rates.throttleLimit.type
-            }}{{ rates.throttleLimit.percent === null ? '' : ` ${rates.throttleLimit.percent}%` }}
+            {{
+              t('curves.throttleSummary', {
+                mid: currentThrottle.thrMid,
+                expo: currentThrottle.thrExpo,
+                limit: `${rates.throttleLimit.type}${rates.throttleLimit.percent === null ? '' : ` ${rates.throttleLimit.percent}%`}`,
+              })
+            }}
             <span v-if="hoverMarker !== null" class="chip chip-caution">
               thr_hover {{ rates.thrHover }}
             </span>
           </p>
           <p v-if="limitWarning" class="alert alert-caution" role="status">
-            throttle_limit_type needs a throttle_limit_percent that the backup does not carry; the
-            preview shows no limit rather than assuming one.
+            {{ t('curves.limitWarning') }}
           </p>
           <p class="chart-caption">
-            PilotTune preview from thr_mid / thr_expo; exact Betaflight throttle-curve parity and
-            thr_hover semantics are unverified — see Technical details.
+            {{ t('curves.throttleCaption') }}
           </p>
 
           <div class="curve-controls">
             <label class="field">
-              <span>Mid · thr_mid {{ effectiveThrottle?.thrMid ?? '—' }}</span>
+              <span>{{ t('curves.midLabel', { value: effectiveThrottle?.thrMid ?? '—' }) }}</span>
               <input
                 type="range"
                 min="0"
                 max="100"
                 step="1"
                 :value="effectiveThrottle?.thrMid ?? 0"
-                aria-label="Preview throttle midpoint, thr_mid"
+                :aria-label="t('curves.midAria')"
                 @input="onThrottleInput('thrMid', $event)"
               />
             </label>
             <label class="field">
-              <span>Expo · thr_expo {{ effectiveThrottle?.thrExpo ?? '—' }}</span>
+              <span>{{ t('curves.throttleExpoLabel', { value: effectiveThrottle?.thrExpo ?? '—' }) }}</span>
               <input
                 type="range"
                 min="0"
                 max="100"
                 step="1"
                 :value="effectiveThrottle?.thrExpo ?? 0"
-                aria-label="Preview throttle expo percent"
+                :aria-label="t('curves.throttleExpoAria')"
                 @input="onThrottleInput('thrExpo', $event)"
               />
             </label>
@@ -562,7 +571,7 @@ async function copyPreview(text: string): Promise<void> {
               :disabled="throttlePreview === null"
               @click="resetThrottle"
             >
-              Reset to current
+              {{ t('curves.reset') }}
             </button>
             <button
               type="button"
@@ -570,14 +579,14 @@ async function copyPreview(text: string): Promise<void> {
               :disabled="throttlePreviewText === ''"
               @click="copyPreview(throttlePreviewText)"
             >
-              Copy preview CLI
+              {{ t('curves.copyCli') }}
             </button>
-            <span class="chip chip-caution">preview only · save diff all first</span>
+            <span class="chip chip-caution">{{ t('common.previewOnly') }}</span>
           </div>
           <pre
             v-if="throttlePreviewText !== ''"
             class="cli-preview"
-            aria-label="Throttle preview CLI"
+            :aria-label="t('curves.throttlePreviewAria')"
           >{{ throttlePreviewText }}</pre>
         </template>
 

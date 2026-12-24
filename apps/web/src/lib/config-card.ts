@@ -326,19 +326,19 @@ export interface CardContext {
 }
 
 const COLORS = {
-  bg: '#0d1117',
-  panel: '#151b23',
-  panelStrong: '#1c2430',
-  line: '#2a3441',
-  text: '#e6edf3',
-  muted: '#9aa8b8',
-  accent: '#ffb454',
-  ok: '#5bd6a2',
-  warn: '#ffb454',
-  fail: '#ff7b72',
-  roll: '#ffb454',
-  pitch: '#5bd6a2',
-  yaw: '#7cc4ff',
+  bg: '#100f0d',
+  panel: '#181612',
+  panelStrong: '#211e18',
+  line: '#353028',
+  text: '#f2ede2',
+  muted: '#b7ae9e',
+  accent: '#ff8a1f',
+  ok: '#9ed65c',
+  warn: '#f4c95d',
+  fail: '#ff6b6b',
+  roll: '#ff8a1f',
+  pitch: '#9ed65c',
+  yaw: '#7cc4e8',
 } as const;
 
 function healthColor(health: SharedHealth): string {

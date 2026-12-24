@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { IdentityFieldCheck } from '@pilottune/tuner-rules';
-import { useI18n } from '../lib/i18n';
+import { useI18n, type MessageKey } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
@@ -36,8 +36,12 @@ function fieldLabel(field: IdentityFieldCheck['field']): string {
 }
 
 function matchText(match: boolean | null): string {
-  if (match === null) return 'missing on one side';
-  return match ? '✓ match' : '✗ mismatch';
+  if (match === null) return t('sameSession.missingOneSide');
+  return match ? t('sameSession.match') : t('sameSession.mismatch');
+}
+
+function statusText(status: string): string {
+  return t(`status.${status}` as MessageKey);
 }
 </script>
 
@@ -45,26 +49,25 @@ function matchText(match: boolean | null): string {
   <section class="panel" aria-labelledby="same-session-title">
     <div class="panel-head">
       <h2 id="same-session-title">{{ t('panel.sameSession') }}</h2>
-      <span v-if="store.sameSession !== null" :class="statusClass">{{ store.sameSession.status }}</span>
+      <span v-if="store.sameSession !== null" :class="statusClass">{{ statusText(store.sameSession.status) }}</span>
     </div>
 
     <div class="panel-body">
       <p v-if="store.sameSession === null" class="empty">
-        Load a diff all backup and a log to compare their identity.
+        {{ t('sameSession.empty') }}
       </p>
 
       <template v-else>
         <p v-if="store.sameSession.status === 'verified'" class="empty">
-          Backup and log identity agree on at least one field with no contradictions. Write
-          recommendations are allowed once the other gates pass.
+          {{ t('sameSession.verified') }}
         </p>
         <div
           v-else-if="store.sameSession.status !== 'not-applicable-stick-first'"
           class="alert alert-error"
           role="alert"
         >
-          Write recommendations are blocked: status
-          <code>{{ store.sameSession.status }}</code>. No CLI block will be generated.
+          {{ t('sameSession.blockedBefore') }}
+          <code>{{ statusText(store.sameSession.status) }}</code>{{ t('sameSession.blockedAfter') }}
         </div>
 
         <details v-if="store.sameSession.fields.length > 0" class="ui-disclosure">
@@ -73,14 +76,14 @@ function matchText(match: boolean | null): string {
             <div class="table-scroll">
               <table class="table">
                 <caption class="sr-only">
-                  Identity fields of the backup and the log
+                  {{ t('sameSession.caption') }}
                 </caption>
                 <thead>
                   <tr>
-                    <th scope="col">Field</th>
-                    <th scope="col">Backup</th>
-                    <th scope="col">Log</th>
-                    <th scope="col">Result</th>
+                    <th scope="col">{{ t('sameSession.field') }}</th>
+                    <th scope="col">{{ t('sameSession.backup') }}</th>
+                    <th scope="col">{{ t('sameSession.log') }}</th>
+                    <th scope="col">{{ t('sameSession.result') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -94,7 +97,7 @@ function matchText(match: boolean | null): string {
               </table>
             </div>
             <p class="empty">
-              Backup SHA-256: <code class="sha">{{ store.sameSession.backupSha256 ?? '—' }}</code>
+              {{ t('sameSession.backupSha') }}: <code class="sha">{{ store.sameSession.backupSha256 ?? '—' }}</code>
             </p>
           </div>
         </details>

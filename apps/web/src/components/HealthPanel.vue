@@ -3,11 +3,15 @@ import { computed } from 'vue';
 import type { MechanicalHealthReport } from '@pilottune/dsp-engine';
 import { stickFirstHealthReport } from '@pilottune/tuner-rules';
 import { statusChipClass } from '../lib/format';
-import { useI18n } from '../lib/i18n';
+import { useI18n, type MessageKey } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
 const { t } = useI18n();
+
+function statusText(status: string): string {
+  return t(`status.${status}` as MessageKey);
+}
 
 const props = defineProps<{ source: 'full-loop' | 'stick-first' }>();
 
@@ -23,38 +27,38 @@ const report = computed<MechanicalHealthReport | null>(() => {
   <section class="panel" aria-labelledby="health-title">
     <div class="panel-head">
       <h2 id="health-title">{{ t('panel.health') }}</h2>
-      <span v-if="report !== null" :class="statusChipClass(report.status)">{{ report.status }}</span>
+      <span v-if="report !== null" :class="statusChipClass(report.status)">{{ statusText(report.status) }}</span>
     </div>
 
     <div class="panel-body">
       <p v-if="report === null" class="empty">
-        No health evidence yet.
-        <template v-if="props.source === 'stick-first'">Load a diff all backup first.</template>
-        <template v-else>Run the analysis after the log parses.</template>
+        {{ t('health.empty') }}
+        <template v-if="props.source === 'stick-first'">{{ t('health.emptyStickFirst') }}</template>
+        <template v-else>{{ t('health.emptyFullLoop') }}</template>
       </p>
 
       <template v-else>
         <p class="empty">
-          Scope <code>{{ report.scope }}</code> ·
-          aggressive tuning
+          {{ t('health.scope') }} <code>{{ report.scope }}</code> ·
+          {{ t('health.aggressiveTuning') }}
           <span :class="report.aggressiveTuningAllowed ? 'chip chip-ok' : 'chip chip-disabled'">
-            {{ report.aggressiveTuningAllowed ? 'allowed' : 'blocked' }}
+            {{ report.aggressiveTuningAllowed ? t('health.allowed') : t('health.blocked') }}
           </span>
         </p>
         <table class="table">
           <thead>
             <tr>
-              <th scope="col">Check</th>
-              <th scope="col">Status</th>
-              <th scope="col">Measured</th>
-              <th scope="col">Threshold</th>
-              <th scope="col">Message</th>
+              <th scope="col">{{ t('health.colCheck') }}</th>
+              <th scope="col">{{ t('health.colStatus') }}</th>
+              <th scope="col">{{ t('health.colMeasured') }}</th>
+              <th scope="col">{{ t('health.colThreshold') }}</th>
+              <th scope="col">{{ t('health.colMessage') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="check in report.checks" :key="check.code">
               <th scope="row">{{ check.code }}</th>
-              <td><span :class="statusChipClass(check.status)">{{ check.status }}</span></td>
+              <td><span :class="statusChipClass(check.status)">{{ statusText(check.status) }}</span></td>
               <td>{{ check.measured ?? '—' }}</td>
               <td>{{ check.threshold ?? '—' }}</td>
               <td>{{ check.message }}</td>
@@ -62,8 +66,7 @@ const report = computed<MechanicalHealthReport | null>(() => {
           </tbody>
         </table>
         <p v-if="report.scope === 'stick-first'" class="empty">
-          Stick-First health is always insufficient-data: no flight-dynamics evidence exists, so
-          aggressive rules never run in this mode.
+          {{ t('health.stickFirstNote') }}
         </p>
       </template>
     </div>

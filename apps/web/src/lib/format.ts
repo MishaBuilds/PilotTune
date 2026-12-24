@@ -1,5 +1,6 @@
-/** Small presentation helpers shared by the panels. English UI text. */
+/** Small presentation helpers shared by the panels. */
 import type { MetricQuality, MetricStatus } from '@pilottune/dsp-engine';
+import { translate, type MessageKey } from './i18n';
 
 export function statusChipClass(status: MetricStatus | 'pass' | 'caution' | 'fail' | 'insufficient-data' | 'present' | 'missing'): string {
   switch (status) {
@@ -20,8 +21,9 @@ export function statusChipClass(status: MetricStatus | 'pass' | 'caution' | 'fai
 }
 
 export function qualityText(quality: MetricQuality): string {
-  if (quality.status === 'ok' && quality.reasons.length === 0) return 'ok';
-  return `${quality.status} (${quality.reasons.join(', ')})`;
+  const status = translate(`status.${quality.status}` as MessageKey);
+  if (quality.status === 'ok' && quality.reasons.length === 0) return status;
+  return `${status} (${quality.reasons.join(', ')})`;
 }
 
 export function formatValue(value: number | null, digits = 2): string {
@@ -30,6 +32,6 @@ export function formatValue(value: number | null, digits = 2): string {
 }
 
 export function formatHz(hz: number | null): string {
-  if (hz === null || !Number.isFinite(hz)) return 'unknown';
-  return `${hz.toFixed(1)} Hz`;
+  if (hz === null || !Number.isFinite(hz)) return translate('common.unknown');
+  return `${hz.toFixed(1)} ${translate('common.hzUnit')}`;
 }

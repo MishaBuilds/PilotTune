@@ -24,13 +24,16 @@ const selectedFacts = computed(() => {
       ? (session.lastTimeUs - session.firstTimeUs) / 1e6
       : null;
   return [
-    { label: 'Flight', value: `#${session.index + 1}` },
-    { label: 'Frames', value: session.frameCount.toLocaleString('en-US') },
-    { label: 'Duration', value: dash(duration, (value) => `${value.toFixed(2)} s`) },
-    { label: 'Sample rate', value: dash(session.sampleRateHz, (value) => `${value.toFixed(0)} Hz`) },
-    { label: 'Max throttle', value: dash(session.maxThrottle, (value) => value.toFixed(0)) },
-    { label: 'Min vbat', value: dash(session.minVbat, (value) => value.toFixed(2)) },
-    { label: 'Max gyro', value: dash(session.maxGyro, (value) => value.toFixed(0)) },
+    { label: t('log.flight'), value: `#${session.index + 1}` },
+    { label: t('log.frames'), value: session.frameCount.toLocaleString('en-US') },
+    { label: t('log.duration'), value: dash(duration, (value) => t('common.seconds', { value: value.toFixed(2) })) },
+    {
+      label: t('log.sampleRate'),
+      value: dash(session.sampleRateHz, (value) => t('common.hz', { value: value.toFixed(0) })),
+    },
+    { label: t('log.maxThrottle'), value: dash(session.maxThrottle, (value) => value.toFixed(0)) },
+    { label: t('log.minVbat'), value: dash(session.minVbat, (value) => value.toFixed(2)) },
+    { label: t('log.maxGyro'), value: dash(session.maxGyro, (value) => value.toFixed(0)) },
   ];
 });
 
@@ -46,10 +49,10 @@ function optionLabel(session: {
       ? (session.lastTimeUs - session.firstTimeUs) / 1e6
       : null;
   return [
-    `Flight ${session.index + 1}`,
-    `${session.frameCount.toLocaleString('en-US')} frames`,
-    dash(duration, (value) => `${value.toFixed(2)} s`),
-    dash(session.sampleRateHz, (value) => `${value.toFixed(0)} Hz`),
+    t('log.optionFlight', { index: session.index + 1 }),
+    t('log.optionFrames', { count: session.frameCount.toLocaleString('en-US') }),
+    dash(duration, (value) => t('common.seconds', { value: value.toFixed(2) })),
+    dash(session.sampleRateHz, (value) => t('common.hz', { value: value.toFixed(0) })),
   ].join(' · ');
 }
 
@@ -69,12 +72,12 @@ function onFile(event: Event): void {
   <section class="panel" aria-labelledby="log-title">
     <div class="panel-head">
       <h2 id="log-title">{{ t('panel.log') }}</h2>
-      <span v-if="store.parseState === 'parsing'" class="chip chip-caution">parsing…</span>
+      <span v-if="store.parseState === 'parsing'" class="chip chip-caution">{{ t('log.parsing') }}</span>
     </div>
 
     <div class="panel-body">
       <label class="btn">
-        Choose log file
+        {{ t('log.chooseFile') }}
         <input type="file" accept=".bbl,.bfl" hidden :disabled="store.parseState === 'parsing'" @change="onFile" />
       </label>
       <button
@@ -83,31 +86,29 @@ function onFile(event: Event): void {
         class="btn btn-quiet"
         @click="store.abortParse()"
       >
-        Abort parse
+        {{ t('log.abortParse') }}
       </button>
 
       <p v-if="store.parseState === 'idle'" class="empty">
-        No log loaded. The log streams in 1 MiB chunks through a Web Worker; the main thread
-        stays responsive.
+        {{ t('log.empty') }}
       </p>
-      <p v-if="store.parseState === 'aborted'" class="empty">Parse aborted by the user.</p>
+      <p v-if="store.parseState === 'aborted'" class="empty">{{ t('log.aborted') }}</p>
 
       <div v-if="store.parseError !== null" class="alert alert-error" role="alert">
-        <strong>Log rejected.</strong>
+        <strong>{{ t('log.rejected') }}</strong>
         <span>
           <code>{{ store.parseError.code }}</code>: {{ store.parseError.message }}
           <template v-if="store.parseError.rawVersion !== null">
-            (raw version: <code>{{ store.parseError.rawVersion }}</code>)
+            ({{ t('log.rawVersion') }}: <code>{{ store.parseError.rawVersion }}</code>)
           </template>
         </span>
       </div>
 
       <template v-if="store.parseState === 'parsing'">
         <div class="parse-progress" role="status" aria-live="polite">
-          <progress class="progress" aria-label="Parsing log in worker"></progress>
+          <progress class="progress" :aria-label="t('log.progressAria')"></progress>
           <span>
-            Parsing in Worker · frames received so far:
-            {{ store.parseFrames.toLocaleString('en-US') }} · 1 MiB chunks, main thread free
+            {{ t('log.parsingProgress', { frames: store.parseFrames.toLocaleString('en-US') }) }}
           </span>
         </div>
       </template>
@@ -115,23 +116,23 @@ function onFile(event: Event): void {
       <template v-if="store.parseState === 'done' && store.logHeader !== null">
         <dl class="kv">
           <div>
-            <dt>File</dt>
-            <dd>{{ store.logInfo?.fileName }} ({{ store.logInfo?.byteLength.toLocaleString('en-US') }} bytes)</dd>
+            <dt>{{ t('log.file') }}</dt>
+            <dd>{{ store.logInfo?.fileName }} ({{ store.logInfo?.byteLength.toLocaleString('en-US') }} {{ t('log.bytes') }})</dd>
           </div>
           <div>
-            <dt>Log firmware</dt>
-            <dd><code>{{ store.logHeader.version.raw }}</code> (family {{ store.logHeader.version.family }})</dd>
+            <dt>{{ t('log.logFirmware') }}</dt>
+            <dd><code>{{ store.logHeader.version.raw }}</code> {{ t('backup.family', { family: store.logHeader.version.family }) }}</dd>
           </div>
           <div>
-            <dt>Frames</dt>
+            <dt>{{ t('log.frames') }}</dt>
             <dd>{{ store.logSummary?.totalFrames.toLocaleString('en-US') }}</dd>
           </div>
           <div>
-            <dt>Duration</dt>
-            <dd>{{ durationS !== null ? `${durationS.toFixed(2)} s` : '—' }}</dd>
+            <dt>{{ t('log.duration') }}</dt>
+            <dd>{{ durationS !== null ? t('common.seconds', { value: durationS.toFixed(2) }) : '—' }}</dd>
           </div>
           <div>
-            <dt>Parse issues</dt>
+            <dt>{{ t('log.parseIssues') }}</dt>
             <dd>{{ store.logSummary?.issues.length ?? 0 }}</dd>
           </div>
         </dl>
@@ -140,7 +141,7 @@ function onFile(event: Event): void {
           <div class="ui-disclosure-body">
             <dl class="kv">
               <div>
-                <dt>File SHA-256</dt>
+                <dt>{{ t('log.fileSha') }}</dt>
                 <dd><code class="sha">{{ store.logInfo?.sha256 }}</code></dd>
               </div>
             </dl>
@@ -149,10 +150,10 @@ function onFile(event: Event): void {
 
         <div v-if="store.logSessions.length > 0" class="session-picker">
           <label v-if="store.logSessions.length > 1" class="field">
-            <span>Flight inside this file ({{ store.logSessions.length }} sessions)</span>
+            <span>{{ t('log.flightInside', { count: store.logSessions.length }) }}</span>
             <select
               :value="store.selectedSessionIndex"
-              aria-label="Select flight inside this log"
+              :aria-label="t('log.selectFlightAria')"
               @change="onSession"
             >
               <option v-for="session in store.logSessions" :key="session.index" :value="session.index">
@@ -179,9 +180,9 @@ function onFile(event: Event): void {
           :disabled="store.analysisBusy"
           @click="store.runAnalysis()"
         >
-          {{ store.analysisDone ? 'Recompute analysis' : 'Run analysis' }}
+          {{ store.analysisDone ? t('log.recompute') : t('log.run') }}
         </button>
-        <span v-if="store.analysisBusy" class="chip chip-caution">computing in worker…</span>
+        <span v-if="store.analysisBusy" class="chip chip-caution">{{ t('log.computing') }}</span>
       </template>
     </div>
   </section>

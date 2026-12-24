@@ -50,6 +50,12 @@ function describeError(error: unknown): string {
 
 const { t } = useI18n();
 
+function connectionLabel(value: 'closed' | 'connecting' | 'open'): string {
+  if (value === 'open') return t('fc.connectionOpen');
+  if (value === 'connecting') return t('fc.connectionConnecting');
+  return t('fc.connectionClosed');
+}
+
 async function connect(): Promise<void> {
   if (!supported || busy.value) return;
   busy.value = true;
@@ -64,7 +70,7 @@ async function connect(): Promise<void> {
     client = next;
     metadata.value = await next.readMetadata();
     connection.value = 'open';
-    message.value = 'Connected. Read diff all before any write.';
+    message.value = t('fc.msgConnected');
   } catch (error) {
     connection.value = 'closed';
     errorText.value = describeError(error);
@@ -101,7 +107,7 @@ async function readBackup(): Promise<void> {
     backupSha.value = backup.sha256;
     backupConfirmed.value = false;
     lastApplyOk.value = false;
-    message.value = `diff all captured (${backup.text.length} chars). Save it and confirm before writing.`;
+    message.value = t('fc.msgBackupCaptured', { chars: backup.text.length });
   } catch (error) {
     errorText.value = describeError(error);
   } finally {
@@ -114,10 +120,10 @@ async function applyBlock(kind: 'plan' | 'rollback'): Promise<void> {
   const block = kind === 'rollback' ? rollbackBlockText(store.plan) : cliBlockText(store.plan);
   const commands = setCommandsFromCliBlock(block);
   if (commands.length === 0) return;
-  const label = kind === 'rollback' ? 'rollback' : 'plan';
+  const label = kind === 'rollback' ? t('fc.kindRollback') : t('fc.kindPlan');
   if (
     !window.confirm(
-      `Send ${commands.length} ${label} CLI command(s) to the FC? This changes settings but does NOT save them. Save is a separate step.`,
+      t('fc.confirmSend', { count: commands.length, kind: label }),
     )
   ) {
     return;
@@ -132,9 +138,12 @@ async function applyBlock(kind: 'plan' | 'rollback'): Promise<void> {
     });
     lastApplyOk.value = result.ok;
     if (result.ok) {
-      message.value = `${commands.length} command(s) sent. Nothing is saved yet. Test, then save explicitly or roll back.`;
+      message.value = t('fc.msgSent', { count: commands.length });
     } else {
-      errorText.value = `Stopped at command ${(result.failedIndex ?? 0) + 1}: ${result.failedCommand ?? ''}. Batch failed; save is blocked.`;
+      errorText.value = t('fc.msgStopped', {
+        index: (result.failedIndex ?? 0) + 1,
+        command: result.failedCommand ?? '',
+      });
     }
   } catch (error) {
     lastApplyOk.value = false;
@@ -146,11 +155,7 @@ async function applyBlock(kind: 'plan' | 'rollback'): Promise<void> {
 
 async function save(): Promise<void> {
   if (client === null || !lastApplyOk.value || busy.value) return;
-  if (
-    !window.confirm(
-      'Save the applied CLI settings and reboot the FC? Only do this after the full batch succeeded. If save times out, do not retry blindly.',
-    )
-  ) {
+  if (!window.confirm(t('fc.confirmSave'))) {
     return;
   }
   busy.value = true;
@@ -159,8 +164,8 @@ async function save(): Promise<void> {
   try {
     const result = await client.saveConfig({ confirm: true });
     message.value = result.rebooted
-      ? 'save sent; the FC rebooted and the port closed.'
-      : 'save sent; the FC answered.';
+      ? t('fc.msgSavedRebooted')
+      : t('fc.msgSavedAnswered');
     lastApplyOk.value = false;
   } catch (error) {
     errorText.value = describeError(error);
@@ -174,19 +179,16 @@ async function save(): Promise<void> {
   <section class="panel" aria-labelledby="fc-title">
     <div class="panel-head">
       <h2 id="fc-title">{{ t('panel.fcConnect') }}</h2>
-      <span class="chip chip-caution">experimental / untested on real FC</span>
+      <span class="chip chip-caution">{{ t('fc.chip') }}</span>
     </div>
 
     <div class="panel-body">
       <p class="empty">
-        Optional shortcut. The default path stays manual: load a `.txt` backup and paste the CLI
-        block into Betaflight yourself. Everything here is mock-tested only; no physical FC
-        validation yet.
+        {{ t('fc.lede') }}
       </p>
 
       <p v-if="!supported" class="alert alert-caution" role="status">
-        WebSerial is unsupported in this browser. The manual backup and clipboard path still
-        works.
+        {{ t('fc.unsupported') }}
       </p>
 
       <template v-else>
@@ -198,7 +200,7 @@ async function save(): Promise<void> {
             :disabled="busy"
             @click="connect"
           >
-            Connect FC
+            {{ t('fc.connect') }}
           </button>
           <button
             v-else
@@ -207,34 +209,34 @@ async function save(): Promise<void> {
             :disabled="busy"
             @click="disconnect"
           >
-            Disconnect
+            {{ t('fc.disconnect') }}
           </button>
           <span class="chip" :class="connection === 'open' ? 'chip-ok' : 'chip-caution'">
-            {{ connection }}
+            {{ connectionLabel(connection) }}
           </span>
         </div>
 
         <dl v-if="metadata !== null" class="kv">
           <div>
-            <dt>Firmware</dt>
-            <dd><code>{{ metadata.version ?? 'unknown' }}</code></dd>
+            <dt>{{ t('fc.firmware') }}</dt>
+            <dd><code>{{ metadata.version ?? t('fc.unknown') }}</code></dd>
           </div>
           <div>
-            <dt>Variant</dt>
-            <dd><code>{{ metadata.variant ?? 'unknown' }}</code></dd>
+            <dt>{{ t('fc.variant') }}</dt>
+            <dd><code>{{ metadata.variant ?? t('fc.unknown') }}</code></dd>
           </div>
           <div>
-            <dt>MSP API</dt>
+            <dt>{{ t('fc.mspApi') }}</dt>
             <dd>
-              <code>{{ metadata.apiVersion ?? 'unknown' }}</code>
-              (protocol {{ metadata.protocolVersion ?? 'unknown' }})
+              <code>{{ metadata.apiVersion ?? t('fc.unknown') }}</code>
+              {{ t('fc.protocol', { version: metadata.protocolVersion ?? t('fc.unknown') }) }}
             </dd>
           </div>
         </dl>
 
         <div v-if="connection === 'open'" class="row">
           <button type="button" class="btn" :disabled="busy" @click="readBackup">
-            Read diff all backup
+            {{ t('fc.readBackup') }}
           </button>
         </div>
 
@@ -242,14 +244,14 @@ async function save(): Promise<void> {
           <summary>{{ t('common.technicalDetails') }}</summary>
           <div class="ui-disclosure-body">
             <p>
-              Session backup SHA-256: <code class="sha">{{ backupSha }}</code>
+              {{ t('fc.sessionBackupSha') }} <code class="sha">{{ backupSha }}</code>
             </p>
           </div>
         </details>
 
         <label v-if="backupSha !== null" class="check-row">
           <input v-model="backupConfirmed" type="checkbox" />
-          <span>I saved this backup and confirm it came from this connection.</span>
+          <span>{{ t('fc.confirmBackup') }}</span>
         </label>
 
         <template v-if="planWritable">
@@ -260,7 +262,7 @@ async function save(): Promise<void> {
               :disabled="!canApply"
               @click="applyBlock('plan')"
             >
-              Apply plan CLI (no save)
+              {{ t('fc.applyPlan') }}
             </button>
             <button
               type="button"
@@ -268,19 +270,18 @@ async function save(): Promise<void> {
               :disabled="!canApply"
               @click="applyBlock('rollback')"
             >
-              Rollback (no save)
+              {{ t('fc.rollback') }}
             </button>
             <button type="button" class="btn" :disabled="!lastApplyOk || busy" @click="save">
-              Save to FC (explicit)
+              {{ t('fc.saveToFc') }}
             </button>
           </div>
           <p class="empty">
-            Writes are blocked until a same-session backup is read and confirmed. `save` is a
-            separate explicit step and is never retried automatically.
+            {{ t('fc.writeBlockedNote') }}
           </p>
         </template>
         <p v-else class="empty">
-          Build an allowed change plan first; the apply buttons stay disabled until then.
+          {{ t('fc.planNeeded') }}
         </p>
       </template>
 

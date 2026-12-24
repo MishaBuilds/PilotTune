@@ -13,11 +13,15 @@ import {
   type WhoopFrameClass,
 } from '@pilottune/tuner-rules';
 import { copyText } from '../lib/clipboard';
-import { useI18n } from '../lib/i18n';
+import { useI18n, type MessageKey } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
 const { t } = useI18n();
+
+function statusText(status: string): string {
+  return t(`status.${status}` as MessageKey);
+}
 
 const report = computed(() => store.powerReport);
 const voltageView = ref<'pack' | 'cell'>('cell');
@@ -41,9 +45,7 @@ watch([chemistry, frame], () => {
 async function copyPreset(): Promise<void> {
   const outcome = await copyText(presetText.value);
   copyNote.value =
-    outcome === 'copied'
-      ? 'Preset reference copied. Review every line; save your diff all first.'
-      : 'Clipboard unavailable; select the reference text below.';
+    outcome === 'copied' ? t('power.copyPresetCopied') : t('power.copyPresetFallback');
 }
 
 // ---------- SVG geometry ----------
@@ -96,20 +98,44 @@ const yTicks = computed<number[]>(() => {
   return Array.from({ length: count + 1 }, (_, i) => range.min + ((range.max - range.min) * i) / count);
 });
 
-const unitLabel = computed(() => (voltageView.value === 'cell' ? 'V / cell' : 'V pack'));
+const unitLabel = computed(() => (voltageView.value === 'cell' ? t('power.unitCell') : t('power.unitPack')));
 
 const graphAria = computed(() => {
   const current = report.value;
-  if (current === null) return 'Battery voltage versus throttle chart: no analysis yet.';
-  return `Battery voltage versus throttle percent. ${unitLabel.value}. Source ${current.vbatSource}. Minimum cell ${current.cellMinV === null ? 'unavailable' : `${current.cellMinV.toFixed(2)} volts`}. Sag ${current.sagDeltaV === null ? 'unavailable' : `${current.sagDeltaV.toFixed(2)} volts`}.`;
+  if (current === null) return t('power.graphAriaEmpty');
+  return t('power.graphAria', {
+    unit: unitLabel.value,
+    source: current.vbatSource,
+    cellMin:
+      current.cellMinV === null
+        ? t('common.unavailable')
+        : t('power.volts', { value: current.cellMinV.toFixed(2) }),
+    sag:
+      current.sagDeltaV === null
+        ? t('common.unavailable')
+        : t('power.volts', { value: current.sagDeltaV.toFixed(2) }),
+  });
 });
+
+const cellCountSourceText = computed(() => {
+  const source = report.value?.cellCountSource;
+  if (source === 'estimated') return t('power.cellCountEstimated');
+  if (source === 'cli') return t('power.cellCountCli');
+  return t('power.cellCountUnavailable');
+});
+
+function cellCountSourceChip(source: 'cli' | 'estimated' | 'unavailable'): string {
+  if (source === 'estimated') return t('power.estimated');
+  if (source === 'unavailable') return t('common.unavailable');
+  return source;
+}
 
 function formatV(value: number | null): string {
   return value === null || !Number.isFinite(value) ? '—' : `${value.toFixed(2)} V`;
 }
 
 function formatCli(value: number | string | null): string {
-  return value === null ? 'missing' : String(value);
+  return value === null ? t('common.missing') : String(value);
 }
 </script>
 
@@ -118,31 +144,30 @@ function formatCli(value: number | string | null): string {
     <div class="panel-head">
       <h2 id="power-title">{{ t('panel.power') }}</h2>
       <span v-if="report !== null" class="chip" :class="report.status === 'ok' ? 'chip-ok' : 'chip-caution'">
-        {{ report.status }}
+        {{ statusText(report.status) }}
       </span>
     </div>
 
     <div class="panel-body">
       <!-- ---------- Stick-First: 1S TinyWhoop presets ---------- -->
       <template v-if="store.mode === 'stick-first'">
-        <h3>1S TinyWhoop presets</h3>
+        <h3>{{ t('power.presetsTitle') }}</h3>
         <p class="empty">
-          Preset references only. They never overwrite your <code>diff all</code> or the change
-          plan, and the copied text is not applied automatically.
+          {{ t('power.presetsLede') }}
         </p>
 
         <div class="row">
           <label class="field">
-            <span>Battery chemistry</span>
-            <select v-model="chemistry" aria-label="Battery chemistry preset">
+            <span>{{ t('power.chemistry') }}</span>
+            <select v-model="chemistry" :aria-label="t('power.chemistryAria')">
               <option v-for="option in chemistryOptions" :key="option.id" :value="option.id">
                 {{ option.label }}
               </option>
             </select>
           </label>
           <label class="field">
-            <span>Frame / motors / props</span>
-            <select v-model="frame" aria-label="Frame and motor preset">
+            <span>{{ t('power.frame') }}</span>
+            <select v-model="frame" :aria-label="t('power.frameAria')">
               <option v-for="option in frameOptions" :key="option.id" :value="option.id">
                 {{ option.label }}
               </option>
@@ -150,10 +175,10 @@ function formatCli(value: number | string | null): string {
           </label>
         </div>
 
-        <ul class="fft-legend" aria-label="Chemistry checklist">
+        <ul class="fft-legend" :aria-label="t('power.checklistAria')">
           <li v-for="item in preset.checklist" :key="item.key">
             <span :class="item.active ? 'chip chip-caution' : 'chip chip-disabled'">
-              {{ item.active ? 'active' : 'guidance' }}
+              {{ item.active ? t('power.active') : t('power.guidance') }}
             </span>
             <code>{{ item.key }} = {{ item.value }}</code>
             <span>{{ item.note }}</span>
@@ -165,42 +190,41 @@ function formatCli(value: number | string | null): string {
         </div>
 
         <div class="row">
-          <button type="button" class="btn" @click="copyPreset">Copy preset reference CLI</button>
-          <span class="chip chip-caution">review before pasting · save diff all first</span>
+          <button type="button" class="btn" @click="copyPreset">{{ t('power.copyPreset') }}</button>
+          <span class="chip chip-caution">{{ t('common.reviewBeforePaste') }}</span>
         </div>
         <p v-if="copyNote !== null" class="empty" role="status">{{ copyNote }}</p>
-        <pre class="cli-preview" aria-label="1S TinyWhoop preset reference CLI">{{ presetText }}</pre>
+        <pre class="cli-preview" :aria-label="t('power.presetAria')">{{ presetText }}</pre>
 
         <p class="empty">
-          No Blackbox vbat curve in Stick-First mode: there is no flight log, so sag cannot be
-          measured. The presets above are guidance, not evidence.
+          {{ t('power.stickFirstNote') }}
         </p>
       </template>
 
       <!-- ---------- Full Loop: vbat vs throttle ---------- -->
       <template v-else>
         <p v-if="store.parseState !== 'done'" class="empty">
-          Parse a Blackbox log to read its vbat and throttle columns.
+          {{ t('power.parseFirst') }}
         </p>
         <p v-else-if="report === null" class="empty">
-          Run the analysis to build the power report, or this log had no DSP run yet.
+          {{ t('power.runAnalysis') }}
         </p>
 
         <template v-else>
           <div v-if="report.status === 'insufficient-data'" class="alert alert-caution" role="status">
-            Insufficient data: {{ report.reasons.join(', ') }}. No voltage values are invented.
+            {{ t('power.insufficient', { reasons: report.reasons.join(', ') }) }}
           </div>
 
           <template v-else>
             <div class="row">
-              <div class="power-toggle" role="group" aria-label="Voltage view">
+              <div class="power-toggle" role="group" :aria-label="t('power.voltageViewAria')">
                 <button
                   type="button"
                   class="btn btn-quiet"
                   :aria-pressed="voltageView === 'cell'"
                   @click="voltageView = 'cell'"
                 >
-                  Per cell
+                  {{ t('power.perCell') }}
                 </button>
                 <button
                   type="button"
@@ -208,14 +232,14 @@ function formatCli(value: number | string | null): string {
                   :aria-pressed="voltageView === 'pack'"
                   @click="voltageView = 'pack'"
                 >
-                  Pack
+                  {{ t('power.pack') }}
                 </button>
               </div>
               <span class="chip">
                 {{ report.cellCount ?? '?' }}S ·
-                {{ report.cellCountSource === 'estimated' ? 'estimated' : report.cellCountSource }}
+                {{ cellCountSourceChip(report.cellCountSource) }}
               </span>
-              <span class="chip chip-disabled">{{ report.sampleCount }} samples</span>
+              <span class="chip chip-disabled">{{ t('power.samples', { count: report.sampleCount }) }}</span>
             </div>
 
             <svg
@@ -225,7 +249,7 @@ function formatCli(value: number | string | null): string {
               :aria-label="graphAria"
             >
               <text x="8" y="14" class="axis-label">{{ unitLabel }}</text>
-              <text :x="PLOT.right" y="14" text-anchor="end" class="axis-label">Throttle % →</text>
+              <text :x="PLOT.right" y="14" text-anchor="end" class="axis-label">{{ t('power.axisThrottle') }}</text>
 
               <g aria-hidden="true">
                 <line
@@ -283,47 +307,44 @@ function formatCli(value: number | string | null): string {
 
             <p class="curve-legend" aria-hidden="true">
               <span class="legend-swatch legend-current"></span>
-              vbat ({{ unitLabel }}) · source {{ report.vbatSource }} · 10 throttle bins
+              {{ t('power.legend', { unit: unitLabel, source: report.vbatSource }) }}
             </p>
 
             <dl class="power-cards">
               <div class="power-card">
-                <dt>Min cell</dt>
+                <dt>{{ t('power.minCell') }}</dt>
                 <dd>{{ formatV(report.cellMinV) }}</dd>
-                <small>{{ formatV(report.packMinV) }} pack</small>
+                <small>{{ t('power.packValue', { value: formatV(report.packMinV) }) }}</small>
               </div>
               <div class="power-card">
-                <dt>Sag ΔV</dt>
+                <dt>{{ t('power.sag') }}</dt>
                 <dd>{{ formatV(report.sagDeltaV) }}</dd>
-                <small>{{ formatV(report.cellSagV) }} per cell</small>
+                <small>{{ t('power.perCellValue', { value: formatV(report.cellSagV) }) }}</small>
               </div>
               <div class="power-card">
                 <dt>TPA</dt>
                 <dd>{{ formatCli(report.cli.tpaMode) }} · {{ formatCli(report.cli.tpaRate) }}%</dd>
-                <small>breakpoint {{ formatCli(report.cli.tpaBreakpoint) }}</small>
+                <small>{{ t('power.breakpoint', { value: formatCli(report.cli.tpaBreakpoint) }) }}</small>
               </div>
               <div class="power-card">
                 <dt>vbat_sag_compensation</dt>
                 <dd>{{ formatCli(report.cli.vbatSagCompensation) }}</dd>
-                <small>0 is a real value (off)</small>
+                <small>{{ t('power.zeroIsValue') }}</small>
               </div>
             </dl>
 
             <p class="chart-caption">
-              Throttle is post-throttle-curve. Cell count is
-              {{ report.cellCountSource === 'estimated' ? 'estimated from vbatStart (force_battery_cell_count absent)' : report.cellCountSource === 'cli' ? 'read from force_battery_cell_count' : 'unavailable' }}.
-              Raw vbat uses Betaflight centivolts (raw / 100 V).
+              {{ t('power.caption', { cellCount: cellCountSourceText }) }}
             </p>
 
             <p v-if="!report.currentAvailable" class="empty">
-              Current channel unavailable: internal resistance (mΩ) is not computed and never
-              guessed.
+              {{ t('power.currentUnavailable') }}
             </p>
             <p v-else class="empty">
-              Current column present, but its amp scale is unverified: mΩ stays unavailable.
+              {{ t('power.currentUnverified') }}
             </p>
 
-            <ul v-if="report.hints.length > 0" class="hint-list" aria-label="Power hints">
+            <ul v-if="report.hints.length > 0" class="hint-list" :aria-label="t('power.hintsAria')">
               <li v-for="hint in report.hints" :key="hint.code + hint.message" class="hint-item">
                 <span :class="hint.severity === 'caution' ? 'chip chip-caution' : 'chip'">
                   {{ hint.code }}

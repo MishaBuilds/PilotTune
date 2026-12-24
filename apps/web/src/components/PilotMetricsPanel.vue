@@ -29,10 +29,14 @@ const rows = computed(() => {
   const m = metrics.value;
   if (m === null) return [];
   return [
-    metricRow('CPR (center precision radius)', `${formatValue(m.cpr.valuePct, 1)} %`, m.cpr.quality),
-    metricRow('CMV (comfortable max velocity)', `${formatValue(m.cmv.valueStickPerS, 2)} stick/s`, m.cmv.quality),
-    metricRow('MDI (mid-range distribution index)', `${formatValue(m.mdi.valuePct, 1)} %`, m.mdi.quality),
-    metricRow('Tremor', `${formatValue(m.tremor.valuePct, 1)} %`, m.tremor.quality),
+    metricRow(t('metrics.metricCpr'), `${formatValue(m.cpr.valuePct, 1)} %`, m.cpr.quality),
+    metricRow(
+      t('metrics.metricCmv'),
+      `${formatValue(m.cmv.valueStickPerS, 2)} ${t('metrics.unitStickPerS')}`,
+      m.cmv.quality,
+    ),
+    metricRow(t('metrics.metricMdi'), `${formatValue(m.mdi.valuePct, 1)} %`, m.mdi.quality),
+    metricRow(t('metrics.metricTremor'), `${formatValue(m.tremor.valuePct, 1)} %`, m.tremor.quality),
   ];
 });
 
@@ -49,26 +53,31 @@ const barHeights = computed(() => {
     <div class="panel-head">
       <h2 id="metrics-title">{{ t('panel.pilotMetrics') }}</h2>
       <span v-if="metrics !== null" class="chip">
-        input: {{ metrics.inputSource }} · {{ formatHz(metrics.timebase.effectiveRxRateHz) }} RX
+        {{
+          t('metrics.inputChip', {
+            source: metrics.inputSource,
+            rate: formatHz(metrics.timebase.effectiveRxRateHz),
+          })
+        }}
       </span>
     </div>
 
     <div class="panel-body">
       <p v-if="metrics === null" class="empty">
-        No metrics yet.
+        {{ t('metrics.empty') }}
         <template v-if="props.source === 'stick-first'">
-          Record or import a stick capture, then compute metrics.
+          {{ t('metrics.emptyStickFirst') }}
         </template>
-        <template v-else>Run the analysis after the log parses and labels are confirmed.</template>
+        <template v-else>{{ t('metrics.emptyFullLoop') }}</template>
       </p>
 
       <template v-else>
         <table class="table">
           <thead>
             <tr>
-              <th scope="col">Metric</th>
-              <th scope="col">Value</th>
-              <th scope="col">Quality</th>
+              <th scope="col">{{ t('metrics.metric') }}</th>
+              <th scope="col">{{ t('metrics.value') }}</th>
+              <th scope="col">{{ t('metrics.quality') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -82,17 +91,17 @@ const barHeights = computed(() => {
           </tbody>
         </table>
 
-        <h3>Throttle curve ({{ metrics.throttleCurve.phase }})</h3>
+        <h3>{{ t('metrics.throttleTitle', { phase: metrics.throttleCurve.phase }) }}</h3>
         <div
           v-if="metrics.throttleCurve.quality.status === 'disabled'"
           class="alert alert-caution"
           role="status"
         >
-          Throttle curve disabled: {{ qualityText(metrics.throttleCurve.quality) }}
+          {{ t('metrics.throttleDisabled', { quality: qualityText(metrics.throttleCurve.quality) }) }}
         </div>
         <template v-else>
           <figure class="chart-figure">
-            <div class="histogram" role="img" aria-label="Throttle time-share histogram, 20 bins from 0 to 1">
+            <div class="histogram" role="img" :aria-label="t('metrics.histogramAria')">
               <span
                 v-for="(height, index) in barHeights"
                 :key="index"
@@ -102,12 +111,11 @@ const barHeights = computed(() => {
             </div>
             <div class="histogram-axis" aria-hidden="true">
               <span>0</span>
-              <span>throttle →</span>
+              <span>{{ t('metrics.throttleAxis') }}</span>
               <span>1</span>
             </div>
             <figcaption class="chart-caption">
-              Bar height = time share per throttle bin; the vertical axis is relative time share
-              (%), not a count.
+              {{ t('metrics.histogramCaption') }}
             </figcaption>
           </figure>
           <p class="empty">
@@ -117,30 +125,30 @@ const barHeights = computed(() => {
           </p>
         </template>
 
-        <h3>Roll+Yaw camera view</h3>
+        <h3>{{ t('metrics.cameraTitle') }}</h3>
         <p v-if="metrics.cameraRollYaw === null" class="empty">
-          Not applicable without a setpoint stream (Stick-First has no camera view).
+          {{ t('metrics.cameraNotApplicable') }}
         </p>
         <template v-else>
           <p class="empty">
-            Camera angle:
+            {{ t('metrics.cameraAngle') }}
             {{
               metrics.cameraRollYaw.cameraAngleDeg === null
-                ? 'missing or invalid'
-                : `${metrics.cameraRollYaw.cameraAngleDeg}° (${metrics.cameraRollYaw.angleSource ?? 'no source'})`
+                ? t('metrics.cameraMissing')
+                : `${metrics.cameraRollYaw.cameraAngleDeg}° (${metrics.cameraRollYaw.angleSource ?? t('metrics.noSource')})`
             }}
           </p>
           <table class="table">
             <thead>
               <tr>
-                <th scope="col">Metric</th>
-                <th scope="col">Value</th>
-                <th scope="col">Quality</th>
+                <th scope="col">{{ t('metrics.metric') }}</th>
+                <th scope="col">{{ t('metrics.value') }}</th>
+                <th scope="col">{{ t('metrics.quality') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <th scope="row">Roll cam |p95| (deg/s)</th>
+                <th scope="row">{{ t('metrics.rollCamP95') }}</th>
                 <td>{{ formatValue(metrics.cameraRollYaw.rollCamAbsP95Dps, 1) }}</td>
                 <td>
                   <span :class="statusChipClass(metrics.cameraRollYaw.quality.status)">
@@ -149,7 +157,7 @@ const barHeights = computed(() => {
                 </td>
               </tr>
               <tr>
-                <th scope="row">Yaw cam |p95| (deg/s)</th>
+                <th scope="row">{{ t('metrics.yawCamP95') }}</th>
                 <td>{{ formatValue(metrics.cameraRollYaw.yawCamAbsP95Dps, 1) }}</td>
                 <td>
                   <span :class="statusChipClass(metrics.cameraRollYaw.quality.status)">
@@ -163,8 +171,7 @@ const barHeights = computed(() => {
             <summary>{{ t('common.technicalDetails') }}</summary>
             <div class="ui-disclosure-body">
               <p>
-                Camera transform is an unverified first-principles convention (Roll+Yaw body to
-                camera view). Sign validation in simulation and signed real logs stays open.
+                {{ t('metrics.cameraDetails') }}
               </p>
             </div>
           </details>

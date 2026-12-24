@@ -28,56 +28,61 @@ function axisOf(axis: AxisId): StepResponseAxis | null {
     </div>
 
     <div class="panel-body">
-      <p v-if="!store.analysisDone" class="empty">
-        No analysis yet. Step response uses SetpointStream → GyroStream only.
-      </p>
+      <p v-if="!store.analysisDone" class="empty">{{ t('step.noAnalysis') }}</p>
 
       <template v-else-if="step !== null">
-        <p>
-          Quality: <span :class="statusChipClass(step.quality.status)">{{ qualityText(step.quality) }}</span>
-          · {{ step.activeWindows }} active windows of {{ step.windowS.toFixed(2) }} s
-          (stride {{ step.strideS.toFixed(2) }} s).
+        <p class="empty">
+          {{ t('step.quality') }}:
+          <span :class="statusChipClass(step.quality.status)">{{ qualityText(step.quality) }}</span>
+          · {{
+            t('step.activeWindows', {
+              count: step.activeWindows,
+              window: step.windowS.toFixed(2),
+              stride: step.strideS.toFixed(2),
+            })
+          }}
         </p>
 
-        <table class="table">
-          <thead>
-            <tr>
-              <th scope="col">Axis</th>
-              <th scope="col">Delay (ms)</th>
-              <th scope="col">Rise (ms)</th>
-              <th scope="col">Overshoot (%)</th>
-              <th scope="col">Bandwidth (Hz)</th>
-              <th scope="col">Tracking RMS (deg/s)</th>
-              <th scope="col">Coherence</th>
-              <th scope="col">Quality</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="axis in axisOrder" :key="axis">
-              <th scope="row">{{ axis }}</th>
-              <td>{{ formatValue(axisOf(axis)?.delayMs ?? null, 1) }}</td>
-              <td>{{ formatValue(axisOf(axis)?.riseTimeMs ?? null, 1) }}</td>
-              <td>{{ formatValue(axisOf(axis)?.overshootPct ?? null, 1) }}</td>
-              <td>{{ formatValue(axisOf(axis)?.bandwidthHz ?? null, 1) }}</td>
-              <td>{{ formatValue(axisOf(axis)?.trackingErrorRmsDps ?? null, 1) }}</td>
-              <td>{{ formatValue(axisOf(axis)?.coherence ?? null, 2) }}</td>
-              <td>
-                <span
-                  v-if="axisOf(axis) !== null"
-                  :class="statusChipClass(axisOf(axis)!.quality.status)"
-                >
-                  {{ qualityText(axisOf(axis)!.quality) }}
-                </span>
-                <span v-else class="chip chip-disabled">unavailable</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('step.axis') }}</th>
+                <th scope="col">{{ t('step.delay') }}</th>
+                <th scope="col">{{ t('step.rise') }}</th>
+                <th scope="col">{{ t('step.overshoot') }}</th>
+                <th scope="col">{{ t('step.bandwidth') }}</th>
+                <th scope="col">{{ t('step.trackingRms') }}</th>
+                <th scope="col">{{ t('step.coherence') }}</th>
+                <th scope="col">{{ t('step.quality') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="axis in axisOrder" :key="axis">
+                <th scope="row">{{ axis }}</th>
+                <td>{{ formatValue(axisOf(axis)?.delayMs ?? null, 1) }}</td>
+                <td>{{ formatValue(axisOf(axis)?.riseTimeMs ?? null, 1) }}</td>
+                <td>{{ formatValue(axisOf(axis)?.overshootPct ?? null, 1) }}</td>
+                <td>{{ formatValue(axisOf(axis)?.bandwidthHz ?? null, 1) }}</td>
+                <td>{{ formatValue(axisOf(axis)?.trackingErrorRmsDps ?? null, 1) }}</td>
+                <td>{{ formatValue(axisOf(axis)?.coherence ?? null, 2) }}</td>
+                <td>
+                  <span
+                    v-if="axisOf(axis) !== null"
+                    :class="statusChipClass(axisOf(axis)!.quality.status)"
+                  >
+                    {{ qualityText(axisOf(axis)!.quality) }}
+                  </span>
+                  <span v-else class="chip chip-disabled">{{ t('step.unavailable') }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </template>
 
       <div v-else class="alert alert-caution" role="status">
-        Step response unavailable: it requires both setpoint and gyro streams and at least one
-        confirmed segment.
+        {{ t('step.unavailableMsg') }}
       </div>
     </div>
   </section>

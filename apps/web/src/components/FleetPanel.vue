@@ -14,11 +14,15 @@ import {
 } from '../lib/fleet-db';
 import { buildProjectExport } from '../lib/session-record';
 import { buildWearDemoSessions } from '../lib/fleet-wear-demo';
-import { useI18n } from '../lib/i18n';
+import { useI18n, type MessageKey } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
 const { t } = useI18n();
+
+function statusText(status: string): string {
+  return t(`status.${status}` as MessageKey);
+}
 const props = defineProps<{ demoSignal?: number }>();
 
 const repository = ref<FleetRepository | null>(null);
@@ -78,7 +82,7 @@ async function loadWearDemo(): Promise<void> {
   }
   if (repo === null) {
     dbState.value = 'unavailable';
-    errorText.value = 'IndexedDB is unavailable, so the wear demo cannot be saved.';
+    errorText.value = t('fleet.noticeDemoUnavailable');
     return;
   }
   dbState.value = 'ready';
@@ -89,8 +93,7 @@ async function loadWearDemo(): Promise<void> {
     await refresh();
     selectedQuadId.value = quad.id;
     compareQuadId.value = quad.id;
-    notice.value =
-      'Fleet wear demo loaded: fresh vs worn bearing (+12–18 dB around 350 Hz).';
+    notice.value = t('fleet.noticeDemoLoaded');
   });
 }
 
@@ -135,7 +138,7 @@ async function addQuad(): Promise<void> {
     newQuadName.value = '';
     newQuadNotes.value = '';
     await refresh();
-    notice.value = `Quad "${quad.name}" added.`;
+    notice.value = t('fleet.noticeQuadAdded', { name: quad.name });
   });
 }
 
@@ -144,11 +147,11 @@ async function saveCurrentSession(): Promise<void> {
   if (repo === null) return;
   const record = store.snapshotSessionRecord();
   if (record === null) {
-    errorText.value = 'Nothing to save yet: load a backup or a log first.';
+    errorText.value = t('fleet.noticeNothingToSave');
     return;
   }
   if (selectedQuadId.value === '') {
-    errorText.value = 'Add or select a quad first.';
+    errorText.value = t('fleet.noticeAddQuadFirst');
     return;
   }
   // Stick-First has no FFT by design; never attach a stale Full Loop report.
@@ -162,26 +165,25 @@ async function saveCurrentSession(): Promise<void> {
       fft,
     });
     await refresh();
-    notice.value = fft === null
-      ? 'Session saved (no FFT snapshot in this session).'
-      : 'Session saved with a compact FFT snapshot.';
+    notice.value =
+      fft === null ? t('fleet.noticeSavedNoFft') : t('fleet.noticeSavedWithFft');
   });
 }
 
 async function deleteSession(session: StoredSession): Promise<void> {
   const repo = repository.value;
-  if (repo === null || !window.confirm('Delete this saved session?')) return;
+  if (repo === null || !window.confirm(t('fleet.confirmDeleteSession'))) return;
   await guarded(async () => {
     await repo.deleteSession(session.id);
     if (selectedSession.value?.id === session.id) selectedSession.value = null;
     await refresh();
-    notice.value = 'Session deleted.';
+    notice.value = t('fleet.noticeSessionDeleted');
   });
 }
 
 async function deleteQuad(quad: QuadRecord): Promise<void> {
   const repo = repository.value;
-  if (repo === null || !window.confirm(`Delete "${quad.name}" and all its saved sessions?`)) {
+  if (repo === null || !window.confirm(t('fleet.confirmDeleteQuad', { name: quad.name }))) {
     return;
   }
   await guarded(async () => {
@@ -190,13 +192,13 @@ async function deleteQuad(quad: QuadRecord): Promise<void> {
     if (compareQuadId.value === quad.id) compareQuadId.value = '';
     if (selectedSession.value?.quadId === quad.id) selectedSession.value = null;
     await refresh();
-    notice.value = 'Quad and its sessions deleted.';
+    notice.value = t('fleet.noticeQuadDeleted');
   });
 }
 
 async function clearAll(): Promise<void> {
   const repo = repository.value;
-  if (repo === null || !window.confirm('Delete every quad and saved session on this device?')) {
+  if (repo === null || !window.confirm(t('fleet.confirmClearAll'))) {
     return;
   }
   await guarded(async () => {
@@ -205,7 +207,7 @@ async function clearAll(): Promise<void> {
     selectedQuadId.value = '';
     compareQuadId.value = '';
     await refresh();
-    notice.value = 'All local fleet data cleared.';
+    notice.value = t('fleet.noticeAllCleared');
   });
 }
 
@@ -229,7 +231,7 @@ async function addImportedProject(): Promise<void> {
   const project = store.importedProject;
   if (repo === null || project === null) return;
   if (selectedQuadId.value === '') {
-    errorText.value = 'Select a quad for the imported sessions.';
+    errorText.value = t('fleet.noticeSelectQuad');
     return;
   }
   await guarded(async () => {
@@ -243,7 +245,7 @@ async function addImportedProject(): Promise<void> {
       });
     }
     await refresh();
-    notice.value = `${project.sessions.length} imported session(s) added to the garage.`;
+    notice.value = t('fleet.noticeImported', { count: project.sessions.length });
   });
 }
 
@@ -270,42 +272,41 @@ onMounted(() => {
   <section class="panel" aria-labelledby="fleet-title">
     <div class="panel-head">
       <h2 id="fleet-title">{{ t('panel.fleet') }}</h2>
-      <span class="chip chip-caution">IndexedDB · stays on this device</span>
+      <span class="chip chip-caution">{{ t('fleet.chip') }}</span>
     </div>
 
     <div class="panel-body">
-      <p v-if="dbState === 'loading'" class="empty">Opening local storage…</p>
+      <p v-if="dbState === 'loading'" class="empty">{{ t('fleet.loading') }}</p>
       <p v-else-if="dbState === 'unavailable'" class="alert alert-caution" role="status">
-        IndexedDB is unavailable or blocked (private window?). Fleet history is disabled; JSON
-        export/import above still works.
+        {{ t('fleet.unavailable') }}
       </p>
 
       <template v-else>
         <div class="row">
           <label class="field">
-            <span>Quad name</span>
-            <input v-model="newQuadName" type="text" placeholder="e.g. Race quad #1" />
+            <span>{{ t('fleet.quadName') }}</span>
+            <input v-model="newQuadName" type="text" :placeholder="t('fleet.quadNamePlaceholder')" />
           </label>
           <label class="field field-narrow">
-            <span>Class</span>
+            <span>{{ t('fleet.class') }}</span>
             <select v-model="newQuadClass">
               <option v-for="id in QUAD_CLASSES" :key="id" :value="id">{{ id }}</option>
             </select>
           </label>
           <label class="field">
-            <span>Notes</span>
-            <input v-model="newQuadNotes" type="text" placeholder="motors, props, frame…" />
+            <span>{{ t('fleet.notes') }}</span>
+            <input v-model="newQuadNotes" type="text" :placeholder="t('fleet.notesPlaceholder')" />
           </label>
           <button type="button" class="btn" :disabled="newQuadName.trim() === ''" @click="addQuad">
-            Add quad
+            {{ t('fleet.addQuad') }}
           </button>
         </div>
 
         <div class="row">
           <label class="field field-narrow">
-            <span>Active quad</span>
+            <span>{{ t('fleet.activeQuad') }}</span>
             <select v-model="selectedQuadId">
-              <option value="" disabled>select…</option>
+              <option value="" disabled>{{ t('fleet.selectPlaceholder') }}</option>
               <option v-for="quad in quads" :key="quad.id" :value="quad.id">{{ quad.name }}</option>
             </select>
           </label>
@@ -315,10 +316,10 @@ onMounted(() => {
             :disabled="selectedQuadId === '' || (store.backup === null && store.logInfo === null)"
             @click="saveCurrentSession"
           >
-            Save current session to garage
+            {{ t('fleet.saveCurrent') }}
           </button>
           <button type="button" class="btn btn-quiet" :disabled="sessions.length === 0" @click="exportGarage">
-            Export garage JSON
+            {{ t('fleet.exportGarage') }}
           </button>
           <button
             type="button"
@@ -326,23 +327,23 @@ onMounted(() => {
             :disabled="store.importedProject === null || selectedQuadId === ''"
             @click="addImportedProject"
           >
-            Add imported project to garage
+            {{ t('fleet.addImported') }}
           </button>
         </div>
 
         <p v-if="notice !== null" class="alert alert-caution" role="status">{{ notice }}</p>
         <p v-if="errorText !== null" class="alert alert-error" role="alert">{{ errorText }}</p>
 
-        <h3>Quads</h3>
-        <p v-if="quads.length === 0" class="empty">No quads yet. Add one above.</p>
+        <h3>{{ t('fleet.quadsTitle') }}</h3>
+        <p v-if="quads.length === 0" class="empty">{{ t('fleet.quadsEmpty') }}</p>
         <table v-else class="table">
-          <caption class="sr-only">Saved quads and their sessions</caption>
+          <caption class="sr-only">{{ t('fleet.quadsCaption') }}</caption>
           <thead>
             <tr>
-              <th scope="col">Quad</th>
-              <th scope="col">Class</th>
-              <th scope="col">Sessions</th>
-              <th scope="col">Actions</th>
+              <th scope="col">{{ t('fleet.colQuad') }}</th>
+              <th scope="col">{{ t('fleet.colClass') }}</th>
+              <th scope="col">{{ t('fleet.colSessions') }}</th>
+              <th scope="col">{{ t('fleet.colActions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -355,24 +356,24 @@ onMounted(() => {
               <td>{{ quadSessions(quad.id).length }}</td>
               <td>
                 <button type="button" class="btn btn-quiet" @click="deleteQuad(quad)">
-                  Delete quad
+                  {{ t('fleet.deleteQuad') }}
                 </button>
               </td>
             </tr>
           </tbody>
         </table>
 
-        <h3>Saved sessions</h3>
-        <p v-if="sessions.length === 0" class="empty">No saved sessions yet.</p>
+        <h3>{{ t('fleet.sessionsTitle') }}</h3>
+        <p v-if="sessions.length === 0" class="empty">{{ t('fleet.sessionsEmpty') }}</p>
         <table v-else class="table">
-          <caption class="sr-only">Saved sessions</caption>
+          <caption class="sr-only">{{ t('fleet.sessionsCaption') }}</caption>
           <thead>
             <tr>
-              <th scope="col">Saved</th>
-              <th scope="col">Quad</th>
-              <th scope="col">Mode</th>
-              <th scope="col">FFT</th>
-              <th scope="col">Actions</th>
+              <th scope="col">{{ t('fleet.colSaved') }}</th>
+              <th scope="col">{{ t('fleet.colQuad') }}</th>
+              <th scope="col">{{ t('fleet.colMode') }}</th>
+              <th scope="col">{{ t('fleet.colFft') }}</th>
+              <th scope="col">{{ t('fleet.colActions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -380,13 +381,13 @@ onMounted(() => {
               <th scope="row">{{ session.savedAt }}</th>
               <td>{{ quads.find((quad) => quad.id === session.quadId)?.name ?? session.quadId }}</td>
               <td>{{ session.record.mode }} / {{ session.record.profile }}</td>
-              <td>{{ session.fft === null ? 'none' : 'snapshot' }}</td>
+              <td>{{ session.fft === null ? t('fleet.fftNone') : t('fleet.fftSnapshot') }}</td>
               <td>
                 <button type="button" class="btn btn-quiet" @click="selectedSession = session">
-                  Open
+                  {{ t('fleet.open') }}
                 </button>
                 <button type="button" class="btn btn-quiet" @click="deleteSession(session)">
-                  Delete
+                  {{ t('fleet.delete') }}
                 </button>
               </td>
             </tr>
@@ -394,62 +395,62 @@ onMounted(() => {
         </table>
 
         <template v-if="selectedSession !== null">
-          <h3>Opened session</h3>
+          <h3>{{ t('fleet.openedTitle') }}</h3>
           <dl class="kv">
-            <div><dt>Saved</dt><dd>{{ selectedSession.savedAt }}</dd></div>
-            <div><dt>Mode / profile</dt><dd>{{ selectedSession.record.mode }} / {{ selectedSession.record.profile }}</dd></div>
-            <div><dt>Plan deltas</dt><dd>{{ selectedSession.record.plan?.deltas.length ?? 0 }}</dd></div>
+            <div><dt>{{ t('fleet.colSaved') }}</dt><dd>{{ selectedSession.savedAt }}</dd></div>
+            <div><dt>{{ t('fleet.modeProfile') }}</dt><dd>{{ selectedSession.record.mode }} / {{ selectedSession.record.profile }}</dd></div>
+            <div><dt>{{ t('fleet.planDeltas') }}</dt><dd>{{ selectedSession.record.plan?.deltas.length ?? 0 }}</dd></div>
           </dl>
           <details class="ui-disclosure">
             <summary>{{ t('common.technicalDetails') }}</summary>
             <div class="ui-disclosure-body">
               <dl class="kv">
-                <div><dt>Record id</dt><dd><code>{{ selectedSession.record.id }}</code></dd></div>
-                <div><dt>Backup SHA-256</dt><dd><code class="sha">{{ selectedSession.record.rawCliBackup?.sha256 ?? '—' }}</code></dd></div>
+                <div><dt>{{ t('fleet.recordId') }}</dt><dd><code>{{ selectedSession.record.id }}</code></dd></div>
+                <div><dt>{{ t('fleet.backupSha') }}</dt><dd><code class="sha">{{ selectedSession.record.rawCliBackup?.sha256 ?? '—' }}</code></dd></div>
               </dl>
             </div>
           </details>
           <button type="button" class="btn btn-quiet" @click="downloadRecord(selectedSession.record)">
-            Export this session JSON
+            {{ t('fleet.exportThis') }}
           </button>
         </template>
 
-        <h3>Wear / noise comparison</h3>
+        <h3>{{ t('fleet.compareTitle') }}</h3>
         <div class="row">
           <button type="button" class="btn" @click="loadWearDemo">
-            Try Demo: Fleet Wear Compare
+            {{ t('fleet.tryDemo') }}
           </button>
-          <span class="empty">Seeds one demo quad with a fresh and a worn-bearing session.</span>
+          <span class="empty">{{ t('fleet.demoHint') }}</span>
         </div>
         <label class="field field-narrow">
-          <span>Compare latest two sessions of</span>
+          <span>{{ t('fleet.compareLabel') }}</span>
           <select v-model="compareQuadId">
-            <option value="" disabled>select…</option>
+            <option value="" disabled>{{ t('fleet.selectPlaceholder') }}</option>
             <option v-for="quad in quads" :key="quad.id" :value="quad.id">{{ quad.name }}</option>
           </select>
         </label>
         <p v-if="fftSessions(compareQuadId).length < 2" class="empty">
-          Save at least two sessions with FFT data for this quad to compare noise.
+          {{ t('fleet.compareEmpty') }}
         </p>
         <template v-else-if="compareResult !== null">
           <p>
-            Status:
+            {{ t('fleet.statusLabel') }}
             <span
               class="chip"
               :class="compareResult.status === 'warn' ? 'chip-fail' : compareResult.status === 'ok' ? 'chip-ok' : 'chip-disabled'"
             >
-              {{ compareResult.status }}
+              {{ statusText(compareResult.status) }}
             </span>
-            · warn threshold {{ compareResult.thresholdDb }} dB
+            {{ t('fleet.warnThreshold', { db: compareResult.thresholdDb }) }}
           </p>
           <p v-if="compareResult.deltas.length === 0" class="empty">
-            Insufficient FFT data in one of the sessions.
+            {{ t('fleet.insufficientFft') }}
           </p>
           <div
             v-else
             class="wear-chart"
             role="img"
-            aria-label="Noise change by band and axis in dB, worn session minus fresh session"
+            :aria-label="t('fleet.chartAria')"
           >
             <div v-for="(delta, index) in compareResult.deltas" :key="index" class="wear-row">
               <span class="wear-label">{{ delta.label }} · {{ delta.axis }}</span>
@@ -466,15 +467,15 @@ onMounted(() => {
             </div>
           </div>
           <table v-if="compareResult.deltas.length > 0" class="table">
-            <caption class="sr-only">Noise delta by band and axis</caption>
+            <caption class="sr-only">{{ t('fleet.tableCaption') }}</caption>
             <thead>
               <tr>
-                <th scope="col">Band</th>
-                <th scope="col">Axis</th>
-                <th scope="col">Previous dB</th>
-                <th scope="col">Current dB</th>
-                <th scope="col">Delta</th>
-                <th scope="col">Status</th>
+                <th scope="col">{{ t('fleet.colBand') }}</th>
+                <th scope="col">{{ t('fleet.colAxis') }}</th>
+                <th scope="col">{{ t('fleet.colPreviousDb') }}</th>
+                <th scope="col">{{ t('fleet.colCurrentDb') }}</th>
+                <th scope="col">{{ t('fleet.colDelta') }}</th>
+                <th scope="col">{{ t('fleet.colStatus') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -489,7 +490,7 @@ onMounted(() => {
                     class="chip"
                     :class="delta.status === 'warn' ? 'chip-fail' : delta.status === 'ok' ? 'chip-ok' : 'chip-disabled'"
                   >
-                    {{ delta.status }}
+                    {{ statusText(delta.status) }}
                   </span>
                 </td>
               </tr>
@@ -499,7 +500,7 @@ onMounted(() => {
 
         <div class="row">
           <button type="button" class="btn btn-quiet" @click="clearAll">
-            Clear all local data
+            {{ t('fleet.clearAll') }}
           </button>
         </div>
       </template>

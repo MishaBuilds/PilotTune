@@ -2,11 +2,15 @@
 import { computed } from 'vue';
 import { formatHz } from '../lib/format';
 import QuestionnaireForm from './QuestionnaireForm.vue';
-import { useI18n } from '../lib/i18n';
+import { useI18n, type MessageKey } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
 const { t } = useI18n();
+
+function statusText(status: string): string {
+  return t(`status.${status}` as MessageKey);
+}
 
 const pollRate = computed(
   () => store.captureRates?.pollRateHz ?? store.captureRecord?.timebase.sampleRateHz ?? null,
@@ -31,18 +35,17 @@ function onCaptureFile(event: Event): void {
     </div>
 
     <div class="panel-body">
-      <h3>Backup audit</h3>
+      <h3>{{ t('stickFirst.auditTitle') }}</h3>
       <p v-if="store.stickAudit === null" class="empty">
-        Load a `diff all` backup above. The audit checks seven required items and never fills
-        missing values with defaults.
+        {{ t('stickFirst.auditEmpty') }}
       </p>
       <table v-if="store.stickAudit !== null" class="table">
         <thead>
           <tr>
-            <th scope="col">Item</th>
-            <th scope="col">Presence</th>
-            <th scope="col">Raw summary</th>
-            <th scope="col">CLI keys</th>
+            <th scope="col">{{ t('stickFirst.colItem') }}</th>
+            <th scope="col">{{ t('stickFirst.colPresence') }}</th>
+            <th scope="col">{{ t('stickFirst.colRawSummary') }}</th>
+            <th scope="col">{{ t('stickFirst.colCliKeys') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -50,7 +53,7 @@ function onCaptureFile(event: Event): void {
             <th scope="row">{{ item.id }}</th>
             <td>
               <span :class="item.presence === 'present' ? 'chip chip-ok' : 'chip chip-fail'">
-                {{ item.presence }}
+                {{ statusText(item.presence) }}
               </span>
             </td>
             <td>{{ item.rawSummary ?? '—' }}</td>
@@ -59,11 +62,11 @@ function onCaptureFile(event: Event): void {
         </tbody>
       </table>
 
-      <h3>Stick capture</h3>
+      <h3>{{ t('stickFirst.captureTitle') }}</h3>
       <div class="row">
         <template v-if="!store.capturing">
           <button type="button" class="btn" @click="store.startCapture('gamepad')">
-            Start capture (Gamepad)
+            {{ t('stickFirst.startGamepad') }}
           </button>
           <button
             type="button"
@@ -71,27 +74,32 @@ function onCaptureFile(event: Event): void {
             :disabled="!store.webHidSupported"
             @click="store.startCapture('webhid')"
           >
-            Start capture (WebHID)
+            {{ t('stickFirst.startWebhid') }}
           </button>
         </template>
         <button v-else type="button" class="btn btn-quiet" @click="store.stopCapture()">
-          Stop capture
+          {{ t('stickFirst.stop') }}
         </button>
         <label class="btn btn-quiet">
-          Import capture JSON
+          {{ t('stickFirst.importJson') }}
           <input type="file" accept=".json,application/json" hidden @change="onCaptureFile" />
         </label>
       </div>
       <p v-if="!store.webHidSupported" class="empty">
-        WebHID is not available in this browser (feature-detected as <code>'hid' in navigator</code>).
-        Gamepad capture and capture JSON import still work.
+        {{ t('stickFirst.webhidUnavailableBefore') }}<code>'hid' in navigator</code>{{ t('stickFirst.webhidUnavailableAfter') }}
       </p>
       <p v-if="store.captureStatus !== null" class="empty">
-        WebHID status: <code>{{ store.captureStatus }}</code>
+        {{ t('stickFirst.webhidStatus') }} <code>{{ store.captureStatus }}</code>
       </p>
       <p v-if="store.capturing" class="empty" aria-live="polite">
-        Recording… {{ store.captureSamples }} samples over {{ store.captureElapsedS.toFixed(1) }} s.
-        Browser poll: {{ formatHz(pollRate) }} · unique axis updates: {{ formatHz(updateRate) }}.
+        {{
+          t('stickFirst.recording', {
+            samples: store.captureSamples,
+            elapsed: store.captureElapsedS.toFixed(1),
+            poll: formatHz(pollRate),
+            update: formatHz(updateRate),
+          })
+        }}
       </p>
       <p v-if="store.captureError !== null" class="alert alert-error" role="alert">
         {{ store.captureError }}
@@ -100,34 +108,33 @@ function onCaptureFile(event: Event): void {
         {{ store.captureWarning }}
       </p>
       <p v-if="store.captureInsufficient" class="alert alert-caution" role="status">
-        Capture is shorter than 1.0 s — the session is insufficient; metrics stay disabled and no
-        plan can be built.
+        {{ t('stickFirst.insufficient') }}
       </p>
       <template v-if="store.captureRecord !== null">
         <dl class="kv">
           <div>
-            <dt>Samples</dt>
+            <dt>{{ t('stickFirst.samples') }}</dt>
             <dd>{{ store.captureRecord.sampleCount }}</dd>
           </div>
           <div>
-            <dt>Duration</dt>
-            <dd>{{ store.captureRecord.durationS.toFixed(2) }} s</dd>
+            <dt>{{ t('stickFirst.duration') }}</dt>
+            <dd>{{ t('common.seconds', { value: store.captureRecord.durationS.toFixed(2) }) }}</dd>
           </div>
           <div>
-            <dt>Browser poll rate</dt>
+            <dt>{{ t('stickFirst.pollRate') }}</dt>
             <dd>{{ formatHz(pollRate) }}</dd>
           </div>
           <div>
-            <dt>Unique axis updates</dt>
+            <dt>{{ t('stickFirst.uniqueUpdates') }}</dt>
             <dd>{{ formatHz(updateRate) }}</dd>
           </div>
         </dl>
         <span v-if="captureLowRate" class="chip chip-caution">
-          &lt; 100 Hz unique updates: tremor disabled, CMV degraded
+          {{ t('stickFirst.lowRateChip') }}
         </span>
-        <span v-else class="chip chip-ok">rate ok</span>
+        <span v-else class="chip chip-ok">{{ t('stickFirst.rateOk') }}</span>
         <button type="button" class="btn" @click="store.computeStickFirstMetrics()">
-          Compute stick metrics
+          {{ t('stickFirst.computeMetrics') }}
         </button>
       </template>
 

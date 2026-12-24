@@ -321,6 +321,8 @@ function sendShareToDna(): void {
 
 <template>
   <div class="app-shell">
+    <a class="skip-link" href="#top">{{ t('app.skipToContent') }}</a>
+
     <header class="topbar" :inert="shareOpen">
       <div class="topbar-inner">
         <a
@@ -438,14 +440,55 @@ function sendShareToDna(): void {
         </div>
 
         <div class="hero">
-          <p class="eyebrow">{{ t('app.eyebrow') }}</p>
-          <h1 id="hero-title">{{ t('app.title') }}</h1>
-          <p class="lede">{{ t('app.lede') }}</p>
-          <span class="ui-badge accent">{{ t('start.badge') }}</span>
+          <div class="hero-grid">
+            <div class="hero-copy">
+              <p class="eyebrow">{{ t('app.eyebrow') }}</p>
+              <h1 id="hero-title">{{ t('app.title') }}</h1>
+              <p class="lede">{{ t('app.lede') }}</p>
+              <div class="hero-meta">
+                <span class="ui-badge accent">{{ t('start.badge') }}</span>
+              </div>
+            </div>
+
+            <aside class="gate-board" :aria-label="t('start.gateTitle')">
+              <p class="gate-board-head">{{ t('start.gateTitle') }}</p>
+              <p class="gate-board-lede">{{ t('start.gateLede') }}</p>
+              <ol class="gate-list">
+                <li class="gate-item">
+                  <span class="gate-index" aria-hidden="true">01</span>
+                  <span>
+                    <span class="gate-title">{{ t('start.gateBackup') }}</span>
+                    <span class="gate-note">{{ t('start.gateBackupNote') }}</span>
+                  </span>
+                </li>
+                <li class="gate-item">
+                  <span class="gate-index" aria-hidden="true">02</span>
+                  <span>
+                    <span class="gate-title">{{ t('start.gateSession') }}</span>
+                    <span class="gate-note">{{ t('start.gateSessionNote') }}</span>
+                  </span>
+                </li>
+                <li class="gate-item">
+                  <span class="gate-index" aria-hidden="true">03</span>
+                  <span>
+                    <span class="gate-title">{{ t('start.gateHealth') }}</span>
+                    <span class="gate-note">{{ t('start.gateHealthNote') }}</span>
+                  </span>
+                </li>
+                <li class="gate-item">
+                  <span class="gate-index" aria-hidden="true">04</span>
+                  <span>
+                    <span class="gate-title">{{ t('start.gateCli') }}</span>
+                    <span class="gate-note">{{ t('start.gateCliNote') }}</span>
+                  </span>
+                </li>
+              </ol>
+            </aside>
+          </div>
         </div>
 
         <div class="path-grid">
-          <article class="ui-card path-card">
+          <article class="ui-card path-card primary-path">
             <span class="ui-badge accent">{{ t('start.fullLoopTag') }}</span>
             <h2>{{ t('start.fullLoopTitle') }}</h2>
             <p>{{ t('start.fullLoopBody') }}</p>
@@ -460,17 +503,17 @@ function sendShareToDna(): void {
               </button>
               <button
                 type="button"
-                class="ui-btn secondary cta"
+                class="demo-link"
                 :disabled="store.demoBusy !== null"
                 @click="tryRaceDemo"
               >
-                {{ t('start.tryRaceDemo') }}
+                {{ t('start.tryRaceDemo') }} →
               </button>
             </div>
           </article>
 
-          <article class="ui-card path-card">
-            <span class="ui-badge accent">{{ t('start.stickTag') }}</span>
+          <article class="ui-card path-card secondary-path">
+            <span class="ui-badge">{{ t('start.stickTag') }}</span>
             <h2>{{ t('start.stickTitle') }}</h2>
             <p>{{ t('start.stickBody') }}</p>
             <ul class="path-points">
@@ -479,16 +522,16 @@ function sendShareToDna(): void {
               <li>{{ t('start.stickPoint3') }}</li>
             </ul>
             <div class="path-actions">
-              <button type="button" class="ui-btn primary cta" @click="openTune('stick-first')">
+              <button type="button" class="ui-btn secondary cta" @click="openTune('stick-first')">
                 {{ t('start.openStickFirst') }}
               </button>
               <button
                 type="button"
-                class="ui-btn secondary cta"
+                class="demo-link"
                 :disabled="store.demoBusy !== null"
                 @click="tryWhoopDemo"
               >
-                {{ t('start.tryWhoopDemo') }}
+                {{ t('start.tryWhoopDemo') }} →
               </button>
             </div>
           </article>
@@ -496,21 +539,21 @@ function sendShareToDna(): void {
 
         <div class="quick-grid">
           <button type="button" class="quick-card" @click="openTool('migration')">
-            <span class="quick-icon" aria-hidden="true">01</span>
+            <span class="quick-index" aria-hidden="true">01</span>
             <span>
               <strong>{{ t('start.quickMigrationTitle') }}</strong>
               <span>{{ t('start.quickMigrationBody') }}</span>
             </span>
           </button>
           <button type="button" class="quick-card" @click="openLab('trainer')">
-            <span class="quick-icon" aria-hidden="true">02</span>
+            <span class="quick-index" aria-hidden="true">02</span>
             <span>
               <strong>{{ t('start.quickTrainerTitle') }}</strong>
               <span>{{ t('start.quickTrainerBody') }}</span>
             </span>
           </button>
           <button type="button" class="quick-card" @click="openTool('conductor')">
-            <span class="quick-icon" aria-hidden="true">03</span>
+            <span class="quick-index" aria-hidden="true">03</span>
             <span>
               <strong>{{ t('start.quickConductorTitle') }}</strong>
               <span>{{ t('start.quickConductorBody') }}</span>
@@ -531,7 +574,7 @@ function sendShareToDna(): void {
         class="section-stack"
         aria-labelledby="tune-title"
       >
-        <div class="section-heading tune-toolbar">
+        <div class="section-heading tune-heading">
           <div>
             <p class="eyebrow">{{ t('tune.eyebrow') }}</p>
             <h1 id="tune-title">{{ t('tune.title') }}</h1>
@@ -592,16 +635,20 @@ function sendShareToDna(): void {
 
           <div class="status-strip">
             <span class="status-item">
-              {{ t('tune.statusClass') }}: <strong>{{ store.profile }}</strong>
+              <span class="status-label">{{ t('tune.statusClass') }}</span>
+              <strong>{{ store.profile }}</strong>
             </span>
             <span class="status-item">
-              {{ t('tune.statusFirmware') }}: <strong>{{ firmwareDisplay }}</strong>
+              <span class="status-label">{{ t('tune.statusFirmware') }}</span>
+              <strong>{{ firmwareDisplay }}</strong>
             </span>
             <span class="status-item">
-              {{ t('tune.statusDiff') }}: <strong>{{ diffDisplay }}</strong>
+              <span class="status-label">{{ t('tune.statusDiff') }}</span>
+              <strong>{{ diffDisplay }}</strong>
             </span>
             <span class="status-item">
-              {{ t('tune.statusHealth') }}: <strong>{{ healthDisplay }}</strong>
+              <span class="status-label">{{ t('tune.statusHealth') }}</span>
+              <strong>{{ healthDisplay }}</strong>
             </span>
           </div>
         </div>
@@ -815,7 +862,7 @@ function sendShareToDna(): void {
             <p>{{ t('tune.step3Lede') }}</p>
           </div>
 
-          <div class="ui-row-center">
+          <div class="plan-toolbar">
             <label class="field field-narrow">
               <span>{{ t('plan.craftProfile') }}</span>
               <select :value="store.profile" @change="setProfile">

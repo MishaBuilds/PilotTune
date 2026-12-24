@@ -1,39 +1,54 @@
-/* PilotTune design tokens — offline, system fonts, dark telemetry aesthetic. */
+/* PilotTune design tokens — offline, system fonts, warm pit-lane telemetry. */
 :root {
   color-scheme: dark;
 
-  --bg: #0b0d12;
-  --surface: #12161f;
-  --surface-2: #181d29;
-  --surface-3: #1f2636;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --bg: #100f0d;
+  --surface: #181612;
+  --surface-2: #211e18;
+  --surface-3: #2b2720;
+  --border: rgba(242, 237, 226, 0.1);
+  --border-strong: rgba(242, 237, 226, 0.2);
 
-  --text: #f1f5f9;
-  --text-muted: #94a3b8;
-  --text-subtle: #64748b;
+  --text: #f2ede2;
+  --text-muted: #b7ae9e;
+  /* #8f8778 was 4.18:1 on --surface-3; #a39a89 is 5.33:1. */
+  --text-subtle: #a39a89;
 
-  --accent: #38bdf8;
-  --accent-hover: #7dd3fc;
-  --accent-soft: rgba(56, 189, 248, 0.12);
-  --accent-text: #04111a;
+  --accent: #ff8a1f;
+  --accent-hover: #ffa64d;
+  --accent-soft: rgba(255, 138, 31, 0.13);
+  --accent-text: #1a0e02;
 
-  --ok: #34d399;
-  --ok-soft: rgba(52, 211, 153, 0.12);
-  --warn: #fbbf24;
-  --warn-soft: rgba(251, 191, 36, 0.12);
-  --danger: #fb7185;
-  --danger-soft: rgba(251, 113, 133, 0.12);
+  --ok: #9ed65c;
+  --ok-soft: rgba(158, 214, 92, 0.12);
+  --warn: #f4c95d;
+  --warn-soft: rgba(244, 201, 93, 0.12);
+  --danger: #ff6b6b;
+  --danger-soft: rgba(255, 107, 107, 0.12);
+  --info: #7cc4e8;
+  --info-soft: rgba(124, 196, 232, 0.12);
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: 'Bahnschrift', 'DIN Alternate', 'Segoe UI Variable Display', 'Segoe UI',
+    system-ui, sans-serif;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto,
+    'Helvetica Neue', sans-serif;
+  --font-mono: 'Cascadia Mono', 'Cascadia Code', 'SFMono-Regular', Consolas, 'Liberation Mono',
+    monospace;
 
-  --radius-card: 14px;
-  --radius-inner: 10px;
-  --radius-control: 10px;
+  --radius-control: 4px;
+  --radius-inner: 6px;
+  --radius-card: 8px;
   --radius-pill: 999px;
 
-  --max: 1120px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 40px;
+
+  --max: 1180px;
   --panel: var(--surface);
   --line: var(--border);
   --muted: var(--text-muted);
@@ -50,19 +65,18 @@ html {
   min-width: 320px;
   background: var(--bg);
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background:
-    radial-gradient(1100px 520px at 50% -180px, rgba(56, 189, 248, 0.07), transparent 68%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 0.92rem;
-  line-height: 1.5;
+  font-size: 1rem;
+  line-height: 1.55;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   font-synthesis: none;
@@ -81,28 +95,39 @@ p {
   margin-top: 0;
 }
 
-h1 {
-  margin-bottom: 0.6rem;
-  font-size: clamp(1.75rem, 3vw, 2.35rem);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  font-weight: 760;
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
 }
 
-h2 {
-  margin-bottom: 0.5rem;
-  font-size: 1.2rem;
-  line-height: 1.25;
+h1 {
+  margin-bottom: 0.65rem;
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  line-height: 1.05;
   letter-spacing: -0.015em;
   font-weight: 700;
 }
 
+h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.4rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
 h3 {
   margin-bottom: 0.4rem;
-  font-size: 0.95rem;
+  font-size: 1rem;
   line-height: 1.3;
-  letter-spacing: -0.005em;
-  font-weight: 650;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 a {
@@ -122,6 +147,16 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(255, 138, 31, 0.18);
 }
 
 button {

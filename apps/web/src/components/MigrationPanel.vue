@@ -65,10 +65,30 @@ const tables = computed<readonly MigrationTable[]>(() => {
   const migration = result.value;
   if (migration === null || !migration.ok) return [];
   const candidates: MigrationTable[] = [
-    { id: 'renamed', title: 'Renamed / Value-Moved', chip: 'chip-caution', rows: migration.renamed },
-    { id: 'removed', title: 'Removed', chip: 'chip-fail', rows: migration.removed },
-    { id: 'manual', title: 'Manual Review', chip: 'chip-caution', rows: migration.needsManualReview },
-    { id: 'defaults', title: 'Default Shifts', chip: 'chip', rows: migration.changedDefaultsInfo },
+    {
+      id: 'renamed',
+      title: t('migration.tableRenamed'),
+      chip: 'chip-caution',
+      rows: migration.renamed,
+    },
+    {
+      id: 'removed',
+      title: t('migration.tableRemoved'),
+      chip: 'chip-fail',
+      rows: migration.removed,
+    },
+    {
+      id: 'manual',
+      title: t('migration.tableManual'),
+      chip: 'chip-caution',
+      rows: migration.needsManualReview,
+    },
+    {
+      id: 'defaults',
+      title: t('migration.tableDefaults'),
+      chip: 'chip',
+      rows: migration.changedDefaultsInfo,
+    },
   ];
   return candidates.filter((table) => table.rows.length > 0);
 });
@@ -97,10 +117,10 @@ async function copyCli(): Promise<void> {
   if (migration === null || !migration.ok) return;
   const outcome = await copyText(migration.cliScript);
   if (outcome === 'copied') {
-    copyNote.value = 'Migrated CLI copied. Review every flagged line before pasting.';
+    copyNote.value = t('migration.copyNoteCopied');
     fallbackVisible.value = false;
   } else {
-    copyNote.value = 'Clipboard unavailable; select the script below.';
+    copyNote.value = t('migration.copyNoteFallback');
     fallbackVisible.value = true;
   }
 }
@@ -110,46 +130,44 @@ async function copyCli(): Promise<void> {
   <section class="panel" aria-labelledby="migration-title">
     <div class="panel-head">
       <h2 id="migration-title">{{ t('panel.migration') }}</h2>
-      <span class="chip">diff all in, CLI out</span>
+      <span class="chip">{{ t('migration.chip') }}</span>
     </div>
 
     <div class="panel-body">
       <p class="empty">
-        Moves D-term values profile by profile (not a rename-only swap), keeps
-        <code>profile</code> / <code>rateprofile</code> ownership, and flags every
-        unconfirmed key for manual review. Nothing is saved or written to the FC.
+        {{ t('migration.ledeBefore') }}<code>profile</code>{{ t('migration.ledeBetween') }}<code>rateprofile</code>{{ t('migration.ledeAfter') }}
       </p>
 
       <div class="row">
         <label class="field field-narrow">
-          <span>Target firmware</span>
-          <select v-model="target" aria-label="Target firmware for the migration">
+          <span>{{ t('migration.targetFirmware') }}</span>
+          <select v-model="target" :aria-label="t('migration.targetFirmwareAria')">
             <option value="2025.12">BF 2025.12</option>
             <option value="2026.12+">BF 2026.12</option>
           </select>
         </label>
         <button type="button" class="btn btn-quiet" @click="loadDemo">
-          Try Demo: BF 4.5 diff
+          {{ t('migration.tryDemo') }}
         </button>
         <label class="btn btn-quiet">
-          Load diff all file
+          {{ t('migration.loadFile') }}
           <input type="file" accept=".txt,.diff,.log,text/plain" hidden @change="onFile" />
         </label>
       </div>
 
       <label class="field">
-        <span>Paste BF 4.5 `diff all` output</span>
+        <span>{{ t('migration.pasteLabel') }}</span>
         <textarea
           v-model="inputText"
           rows="8"
           spellcheck="false"
           placeholder="# diff all …"
-          aria-label="Paste BF 4.5 diff all output for migration"
+          :aria-label="t('migration.pasteAria')"
         ></textarea>
       </label>
 
       <div v-if="result !== null && !result.ok" class="alert alert-error" role="alert">
-        <strong>Migration blocked.</strong> {{ result.error }}
+        <strong>{{ t('migration.blocked') }}</strong> {{ result.error }}
       </div>
 
       <template v-if="result !== null && result.ok">
@@ -167,26 +185,26 @@ async function copyCli(): Promise<void> {
 
         <div class="row">
           <button type="button" class="btn" :disabled="!canCopy" @click="copyCli">
-            Copy migrated CLI
+            {{ t('migration.copyCli') }}
           </button>
-          <span class="chip chip-caution">save is manual</span>
+          <span class="chip chip-caution">{{ t('migration.saveManual') }}</span>
         </div>
         <p v-if="copyNote !== null" class="empty" role="status">{{ copyNote }}</p>
 
         <div v-for="table in tables" :key="table.id" class="table-scroll">
           <table class="table">
-            <caption class="sr-only">{{ table.title }} during migration</caption>
+            <caption class="sr-only">{{ t('migration.caption', { title: table.title }) }}</caption>
             <thead>
               <tr>
                 <th scope="col">
                   {{ table.title }}
                   <span :class="table.chip">{{ table.rows.length }}</span>
                 </th>
-                <th scope="col">Section</th>
-                <th scope="col">Key</th>
-                <th scope="col">Old</th>
-                <th scope="col">New</th>
-                <th scope="col">Note</th>
+                <th scope="col">{{ t('migration.colSection') }}</th>
+                <th scope="col">{{ t('migration.colKey') }}</th>
+                <th scope="col">{{ t('migration.colOld') }}</th>
+                <th scope="col">{{ t('migration.colNew') }}</th>
+                <th scope="col">{{ t('migration.colNote') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -203,10 +221,10 @@ async function copyCli(): Promise<void> {
         </div>
 
         <details class="ui-disclosure" :open="fallbackVisible">
-          <summary>Migrated CLI script (preview)</summary>
+          <summary>{{ t('migration.scriptSummary') }}</summary>
           <pre
             class="cli-preview"
-            aria-label="Migrated CLI script"
+            :aria-label="t('migration.scriptAria')"
             tabindex="0"
           >{{ result.cliScript }}</pre>
         </details>

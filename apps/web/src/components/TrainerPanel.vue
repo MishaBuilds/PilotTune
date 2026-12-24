@@ -6,7 +6,7 @@
  * animation, drawing and the hand-off of the recorded RawStickStream into the
  * session store. No 3D, no new dependencies.
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   createWebHidStickCapture,
   isWebHidSupported,
@@ -33,7 +33,7 @@ import { useI18n, type MessageKey } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 type InputSource = 'demo' | 'gamepad' | 'webhid';
 
@@ -150,6 +150,7 @@ async function connectHid(): Promise<void> {
 // ---------- trainer + animation ----------
 let trainer: Trainer = createTrainer();
 let raf = 0;
+let resizeRaf = 0;
 let lastTs = 0;
 const trail: Array<{ roll: number; pitch: number }> = [];
 let lastExercise: TrainerExercise | null = null;
@@ -315,25 +316,29 @@ const plot: PlotRect = { cx: 0, cy: 0, radius: 0, left: 0, top: 0, right: 0, bot
 let cssSize = { width: 0, height: 0 };
 
 const COLORS = {
-  bg: '#181d29',
-  grid: 'rgba(255, 255, 255, 0.09)',
-  text: '#94a3b8',
-  target: '#38bdf8',
-  zoneFill: 'rgba(56, 189, 248, 0.14)',
-  player: '#34d399',
-  trail: 'rgba(52, 211, 153, 0.4)',
-  gate: '#fbbf24',
-  zoneLow: '#475569',
-  zoneMid: 'rgba(251, 191, 36, 0.55)',
-  zoneHigh: 'rgba(251, 113, 133, 0.6)',
+  bg: '#181612',
+  grid: 'rgba(242, 237, 226, 0.1)',
+  text: '#b7ae9e',
+  target: '#ff8a1f',
+  zoneFill: 'rgba(255, 138, 31, 0.14)',
+  player: '#9ed65c',
+  trail: 'rgba(158, 214, 92, 0.42)',
+  gate: '#f4c95d',
+  zoneLow: '#4a4338',
+  zoneMid: 'rgba(244, 201, 93, 0.55)',
+  zoneHigh: 'rgba(255, 107, 107, 0.6)',
 };
+
+function stickBoxSize(width: number): number {
+  return Math.min(104, Math.max(64, Math.round(width * 0.22)));
+}
 
 function resizeCanvas(): void {
   const canvas = canvasRef.value;
   const wrap = wrapRef.value;
   if (canvas === null || wrap === null) return;
   const width = Math.max(280, wrap.clientWidth);
-  const height = Math.min(470, Math.max(330, Math.round(width * 0.92)));
+  const height = Math.min(470, Math.max(330, Math.round(width * 0.78)));
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
@@ -353,7 +358,7 @@ function draw(): void {
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
 
-  const sticksHeight = 138;
+  const sticksHeight = stickBoxSize(w) + 58;
   const left = 14;
   const right = w - 14;
   const top = 16;
@@ -367,7 +372,30 @@ function draw(): void {
   plot.radius = Math.max(10, Math.min((right - left) / 2, (bottom - top) / 2) - 12);
 
   drawPlot(ctx);
+  drawHud(ctx, w);
   drawSticks(ctx, w, h, sticksHeight);
+}
+
+function drawHud(ctx: CanvasRenderingContext2D, w: number): void {
+  const exercise = lastExercise;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = COLORS.target;
+  ctx.font = '600 12px "Cascadia Mono", Consolas, monospace';
+  ctx.fillText('MODE 2', 16, 22);
+  ctx.fillStyle = COLORS.text;
+  ctx.font = '600 13px "Bahnschrift", "Segoe UI", sans-serif';
+  ctx.fillText(exercise === null ? t('trainer.readoutNoExercise') : exerciseTitle(exercise), 82, 22);
+
+  const current = snap.value;
+  if (current !== null && current.exercise !== null) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = COLORS.text;
+    ctx.font = '600 12px "Cascadia Mono", Consolas, monospace';
+    const time = `${current.exerciseElapsedS.toFixed(1)} / ${current.exerciseDurationS.toFixed(0)} s`;
+    const zone = `${Math.round(current.inZonePct)}%`;
+    ctx.fillText(`${time} · ${zone}`, w - 16, 22);
+  }
+  ctx.textAlign = 'left';
 }
 
 function drawPlot(ctx: CanvasRenderingContext2D): void {
@@ -412,8 +440,8 @@ function drawPlot(ctx: CanvasRenderingContext2D): void {
       ctx.arc(gaugeX, py, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = COLORS.text;
-      ctx.font = '11px system-ui, sans-serif';
-      ctx.fillText('THR', gaugeX - 12, gaugeTop - 4);
+      ctx.font = '600 12px "Cascadia Mono", Consolas, monospace';
+      ctx.fillText(t('trainer.canvas.thr'), gaugeX - 14, gaugeTop - 6);
     } else if (exercise.id === 'yaw-turns') {
       const barY = bottom - 10;
       ctx.strokeStyle = COLORS.grid;
@@ -434,8 +462,8 @@ function drawPlot(ctx: CanvasRenderingContext2D): void {
       ctx.arc(px, barY, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = COLORS.text;
-      ctx.font = '11px system-ui, sans-serif';
-      ctx.fillText('YAW', left, barY - 10);
+      ctx.font = '600 12px "Cascadia Mono", Consolas, monospace';
+      ctx.fillText(t('trainer.canvas.yaw'), left, barY - 12);
     } else {
       if (exercise.id !== 'free-warmup') {
         const zoneR = Math.min(radius, exercise.zone * radius);
@@ -482,7 +510,7 @@ function drawStickBox(
   deflection: number,
 ): void {
   const half = size / 2;
-  ctx.fillStyle = '#0b1017';
+  ctx.fillStyle = '#100f0d';
   ctx.strokeStyle = COLORS.grid;
   ctx.lineWidth = 1;
   ctx.fillRect(boxCx - half, boxCy - half, size, size);
@@ -495,16 +523,16 @@ function drawStickBox(
   ctx.stroke();
   ctx.fillStyle = COLORS.player;
   ctx.beginPath();
-  ctx.arc(boxCx + clamp(x, -1, 1) * half, boxCy - clamp(y, -1, 1) * half, 5, 0, Math.PI * 2);
+  ctx.arc(boxCx + clamp(x, -1, 1) * half, boxCy - clamp(y, -1, 1) * half, 6, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = COLORS.text;
-  ctx.font = '11px system-ui, sans-serif';
+  ctx.font = '600 12px "Cascadia Mono", Consolas, monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(title, boxCx, boxCy - half - 7);
-  ctx.fillText(axes, boxCx, boxCy + half + 13);
+  ctx.fillText(title, boxCx, boxCy - half - 8);
+  ctx.fillText(axes, boxCx, boxCy + half + 15);
 
   // 0-30 / 30-70 / 70-100 deflection zones with a live marker.
-  const barY = boxCy + half + 19;
+  const barY = boxCy + half + 20;
   const barW = size;
   const barX = boxCx - half;
   const segs: Array<[number, string]> = [
@@ -515,16 +543,16 @@ function drawStickBox(
   let cursor = barX;
   for (const [share, color] of segs) {
     ctx.fillStyle = color;
-    ctx.fillRect(cursor, barY, barW * share, 5);
+    ctx.fillRect(cursor, barY, barW * share, 6);
     cursor += barW * share;
   }
   ctx.fillStyle = COLORS.player;
-  ctx.fillRect(barX + clamp(deflection, 0, 1) * barW - 1, barY - 2, 2, 9);
+  ctx.fillRect(barX + clamp(deflection, 0, 1) * barW - 1, barY - 2, 2, 10);
 }
 
 function drawSticks(ctx: CanvasRenderingContext2D, w: number, h: number, sticksHeight: number): void {
-  const size = Math.min(92, Math.max(52, (w - 90) / 2));
-  const boxCy = h - sticksHeight / 2 - 6;
+  const size = stickBoxSize(w);
+  const boxCy = h - sticksHeight / 2 - 4;
   const leftCx = w * 0.28;
   const rightCx = w * 0.72;
   drawStickBox(
@@ -532,8 +560,8 @@ function drawSticks(ctx: CanvasRenderingContext2D, w: number, h: number, sticksH
     leftCx,
     boxCy,
     size,
-    'LEFT',
-    'THR / YAW',
+    t('trainer.canvas.left'),
+    t('trainer.canvas.thrYaw'),
     lastFrame.yaw,
     lastFrame.throttle * 2 - 1,
     lastFrame.throttle,
@@ -543,16 +571,13 @@ function drawSticks(ctx: CanvasRenderingContext2D, w: number, h: number, sticksH
     rightCx,
     boxCy,
     size,
-    'RIGHT',
-    'PITCH / ROLL',
+    t('trainer.canvas.right'),
+    t('trainer.canvas.pitchRoll'),
     lastFrame.roll,
     lastFrame.pitch,
     Math.max(Math.abs(lastFrame.roll), Math.abs(lastFrame.pitch)),
   );
   ctx.textAlign = 'left';
-  ctx.fillStyle = COLORS.text;
-  ctx.font = '10px system-ui, sans-serif';
-  ctx.fillText('stick zones: 0-30 / 30-70 / 70-100%', 14, h - 6);
 }
 
 // ---------- lifecycle ----------
@@ -569,16 +594,26 @@ onMounted(() => {
   reducedMotion.value = motionQuery.matches;
   motionQuery.addEventListener('change', onMotionChange);
   resizeObserver = new ResizeObserver(() => {
-    resizeCanvas();
-    draw();
+    if (resizeRaf !== 0) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      resizeCanvas();
+      draw();
+    });
   });
   if (wrapRef.value !== null) resizeObserver.observe(wrapRef.value);
   resizeCanvas();
   draw();
 });
 
+watch(locale, () => {
+  draw();
+});
+
 onBeforeUnmount(() => {
   stopLoop();
+  if (resizeRaf !== 0) cancelAnimationFrame(resizeRaf);
+  resizeRaf = 0;
   resizeObserver?.disconnect();
   resizeObserver = null;
   motionQuery?.removeEventListener('change', onMotionChange);
@@ -596,140 +631,151 @@ onBeforeUnmount(() => {
       <span class="chip">{{ t('trainer.badge') }}</span>
     </div>
 
-    <div class="panel-body">
-      <p class="empty">{{ t('trainer.intro') }}</p>
+    <p class="empty">{{ t('trainer.intro') }}</p>
 
-      <div class="row">
-        <label class="field field-narrow">
-          <span>{{ t('trainer.exercise') }}</span>
-          <select v-model="selection" :disabled="status === 'running' || status === 'paused'">
-            <option v-for="exercise in TRAINER_EXERCISES" :key="exercise.id" :value="exercise.id">
-              {{
-                t('trainer.exerciseOption', {
-                  title: exerciseTitle(exercise),
-                  seconds: exercise.durationS,
-                })
-              }}
-            </option>
-            <option value="full-session">{{ t('trainer.fullSessionOption') }}</option>
-          </select>
-        </label>
-        <label class="field field-narrow">
-          <span>{{ t('trainer.inputSource') }}</span>
-          <select
-            v-model="inputSource"
-            :disabled="status === 'running' || status === 'paused'"
-            :aria-label="t('trainer.inputAria')"
+    <div class="trainer-layout">
+      <div class="trainer-rail">
+        <div class="trainer-controls">
+          <label class="field">
+            <span>{{ t('trainer.exercise') }}</span>
+            <select v-model="selection" :disabled="status === 'running' || status === 'paused'">
+              <option v-for="exercise in TRAINER_EXERCISES" :key="exercise.id" :value="exercise.id">
+                {{
+                  t('trainer.exerciseOption', {
+                    title: exerciseTitle(exercise),
+                    seconds: exercise.durationS,
+                  })
+                }}
+              </option>
+              <option value="full-session">{{ t('trainer.fullSessionOption') }}</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>{{ t('trainer.inputSource') }}</span>
+            <select
+              v-model="inputSource"
+              :disabled="status === 'running' || status === 'paused'"
+              :aria-label="t('trainer.inputAria')"
+            >
+              <option value="demo">{{ t('trainer.sourceDemo') }}</option>
+              <option value="gamepad">{{ t('trainer.sourceGamepad') }}</option>
+              <option value="webhid">{{ t('trainer.sourceWebhid') }}</option>
+            </select>
+          </label>
+          <button
+            v-if="inputSource === 'webhid' && !hidConnected"
+            type="button"
+            class="btn btn-quiet"
+            :disabled="!webHidSupported"
+            @click="connectHid"
           >
-            <option value="demo">{{ t('trainer.sourceDemo') }}</option>
-            <option value="gamepad">{{ t('trainer.sourceGamepad') }}</option>
-            <option value="webhid">{{ t('trainer.sourceWebhid') }}</option>
-          </select>
-        </label>
-        <button
-          v-if="inputSource === 'webhid' && !hidConnected"
-          type="button"
-          class="btn btn-quiet"
-          :disabled="!webHidSupported"
-          @click="connectHid"
-        >
-          {{ t('trainer.connectHid') }}
-        </button>
-      </div>
-
-      <p v-if="inputSource === 'demo'" class="alert alert-caution" role="status">
-        {{ t('trainer.demoWarning') }}
-      </p>
-      <p v-if="inputSource === 'webhid'" class="alert alert-caution" role="status">
-        {{ t('trainer.webhidWarning') }}
-        <template v-if="hidStatus !== null">
-          {{ t('trainer.webhidStatus', { status: hidStatus }) }}
-        </template>
-      </p>
-      <p v-if="!webHidSupported && inputSource === 'webhid'" class="empty">
-        {{ t('trainer.webhidUnavailable') }}
-      </p>
-      <p v-if="hidError !== null" class="alert alert-error" role="alert">{{ hidError }}</p>
-
-      <div ref="wrapRef" class="trainer-canvas-wrap">
-        <canvas
-          ref="canvasRef"
-          class="trainer-canvas"
-          tabindex="0"
-          role="img"
-          :aria-label="canvasLabel"
-          @pointermove="onPointer"
-          @pointerdown="onPointer"
-          @keydown="onKeyDown"
-        ></canvas>
-      </div>
-
-      <p class="trainer-readout" aria-live="polite">{{ readout }}</p>
-
-      <div class="row trainer-badges">
-        <span class="chip">{{ t('trainer.poll', { rate: formatHz(pollRate) }) }}</span>
-        <span class="chip">{{ t('trainer.update', { rate: formatHz(updateRate) }) }}</span>
-        <span v-if="rateWarning !== null" class="chip chip-caution">
-          {{ t('trainer.lowRateChip') }}
-        </span>
-        <span v-else-if="updateRate !== null" class="chip chip-ok">{{ t('trainer.rateOk') }}</span>
-      </div>
-      <p v-if="rateWarning !== null" class="alert alert-caution" role="status">{{ rateWarning }}</p>
-
-      <div class="row trainer-actions">
-        <button type="button" class="btn" :disabled="runButtonsDisabled" @click="start(selection)">
-          {{ t('trainer.start') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-quiet"
-          :disabled="runButtonsDisabled"
-          @click="start('full-session')"
-        >
-          {{ t('trainer.fullSession') }}
-        </button>
-        <button v-if="status === 'running'" type="button" class="btn btn-quiet" @click="pause">
-          {{ t('trainer.pause') }}
-        </button>
-        <button v-if="status === 'paused'" type="button" class="btn btn-quiet" @click="resume">
-          {{ t('trainer.resume') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-quiet"
-          :disabled="status !== 'running' && status !== 'paused'"
-          @click="skip"
-        >
-          {{ t('trainer.skip') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-quiet"
-          :disabled="status !== 'running' && status !== 'paused'"
-          @click="stop"
-        >
-          {{ t('trainer.stop') }}
-        </button>
-        <button type="button" class="btn btn-quiet" @click="reset">{{ t('trainer.reset') }}</button>
-        <button type="button" class="btn" :disabled="!canApply" @click="applyCapture">
-          {{ t('trainer.apply') }}
-        </button>
-      </div>
-
-      <p v-if="appliedNote !== null" class="empty" role="status">{{ appliedNote }}</p>
-      <p class="chart-caption">
-        {{
-          t('trainer.recordedSource', {
-            source: inputSource === 'demo' ? t('trainer.demoSource') : inputSource,
-          })
-        }}
-      </p>
-      <details class="ui-disclosure">
-        <summary>{{ t('common.technicalDetails') }}</summary>
-        <div class="ui-disclosure-body">
-          <p>{{ t('technical.v5') }}</p>
+            {{ t('trainer.connectHid') }}
+          </button>
         </div>
-      </details>
+
+        <p v-if="inputSource === 'demo'" class="alert alert-caution trainer-note" role="status">
+          {{ t('trainer.demoWarning') }}
+        </p>
+        <p v-if="inputSource === 'webhid'" class="alert alert-caution trainer-note" role="status">
+          {{ t('trainer.webhidWarning') }}
+          <template v-if="hidStatus !== null">
+            {{ t('trainer.webhidStatus', { status: hidStatus }) }}
+          </template>
+        </p>
+        <p v-if="!webHidSupported && inputSource === 'webhid'" class="empty">
+          {{ t('trainer.webhidUnavailable') }}
+        </p>
+        <p v-if="hidError !== null" class="alert alert-error" role="alert">{{ hidError }}</p>
+
+        <div class="row trainer-actions">
+          <button
+            type="button"
+            class="btn trainer-start"
+            :disabled="runButtonsDisabled"
+            @click="start(selection)"
+          >
+            {{ t('trainer.start') }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-quiet"
+            :disabled="runButtonsDisabled"
+            @click="start('full-session')"
+          >
+            {{ t('trainer.fullSession') }}
+          </button>
+          <button v-if="status === 'running'" type="button" class="btn btn-quiet" @click="pause">
+            {{ t('trainer.pause') }}
+          </button>
+          <button v-if="status === 'paused'" type="button" class="btn btn-quiet" @click="resume">
+            {{ t('trainer.resume') }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-quiet"
+            :disabled="status !== 'running' && status !== 'paused'"
+            @click="skip"
+          >
+            {{ t('trainer.skip') }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-quiet"
+            :disabled="status !== 'running' && status !== 'paused'"
+            @click="stop"
+          >
+            {{ t('trainer.stop') }}
+          </button>
+          <button type="button" class="btn btn-quiet" @click="reset">{{ t('trainer.reset') }}</button>
+          <button type="button" class="btn btn-quiet" :disabled="!canApply" @click="applyCapture">
+            {{ t('trainer.apply') }}
+          </button>
+        </div>
+
+        <p v-if="appliedNote !== null" class="empty" role="status">{{ appliedNote }}</p>
+      </div>
+
+      <div class="trainer-main">
+        <div ref="wrapRef" class="trainer-canvas-wrap">
+          <canvas
+            ref="canvasRef"
+            class="trainer-canvas"
+            tabindex="0"
+            role="img"
+            :aria-label="canvasLabel"
+            @pointermove="onPointer"
+            @pointerdown="onPointer"
+            @keydown="onKeyDown"
+          ></canvas>
+        </div>
+
+        <p class="trainer-readout" aria-live="polite">{{ readout }}</p>
+        <p class="chart-caption trainer-zones">{{ t('trainer.canvas.zones') }}</p>
+
+        <div class="row trainer-badges">
+          <span class="chip">{{ t('trainer.poll', { rate: formatHz(pollRate) }) }}</span>
+          <span class="chip">{{ t('trainer.update', { rate: formatHz(updateRate) }) }}</span>
+          <span v-if="rateWarning !== null" class="chip chip-caution">
+            {{ t('trainer.lowRateChip') }}
+          </span>
+          <span v-else-if="updateRate !== null" class="chip chip-ok">{{ t('trainer.rateOk') }}</span>
+        </div>
+        <p v-if="rateWarning !== null" class="alert alert-caution" role="status">{{ rateWarning }}</p>
+
+        <p class="chart-caption">
+          {{
+            t('trainer.recordedSource', {
+              source: inputSource === 'demo' ? t('trainer.demoSource') : inputSource,
+            })
+          }}
+        </p>
+        <details class="ui-disclosure">
+          <summary>{{ t('common.technicalDetails') }}</summary>
+          <div class="ui-disclosure-body">
+            <p>{{ t('technical.v5') }}</p>
+          </div>
+        </details>
+      </div>
     </div>
   </section>
 </template>

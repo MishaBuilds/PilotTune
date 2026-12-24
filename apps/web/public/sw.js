@@ -12,7 +12,7 @@
 /* eslint-disable no-undef -- service worker globals (self, caches) are
    provided by the browser; the shared eslint config has no serviceworker
    globals entry and the root config is out of scope for this PR. */
-const CACHE = 'pilottune-shell-v4';
+const CACHE = 'pilottune-shell-v5';
 const SCOPE = new URL('./', self.location);
 const SHELL = SCOPE.href;
 const PRECACHE = [SHELL, new URL('favicon.svg', SCOPE).href, new URL('manifest.webmanifest', SCOPE).href];

@@ -147,8 +147,21 @@ function selectFallback(event: Event): void {
       </p>
 
       <div class="ui-row-center">
-        <button type="button" class="ui-btn primary" @click="store.buildPlanNow()">
+        <button
+          v-if="activePlan === null"
+          type="button"
+          class="ui-btn primary"
+          @click="store.buildPlanNow()"
+        >
           {{ t('plan.build') }}
+        </button>
+        <button
+          v-else
+          type="button"
+          class="ui-btn ghost compact"
+          @click="store.buildPlanNow()"
+        >
+          {{ t('plan.rebuild') }}
         </button>
         <span v-if="activePlan !== null" class="ui-badge">
           {{ t('plan.firmware') }} {{ activePlan.firmware.raw }}
@@ -231,7 +244,7 @@ function selectFallback(event: Event): void {
           </article>
         </div>
 
-        <div v-if="activePlan.deltas.length > 0" class="ui-card plan-summary">
+        <div v-if="activePlan.deltas.length > 0" class="plan-summary">
           <div class="plan-summary-count">
             <strong>{{ t('plan.selected', { selected: selectedCount, total: deltas.length }) }}</strong>
             <span>{{ t('plan.summaryHint') }}</span>
@@ -283,30 +296,14 @@ function selectFallback(event: Event): void {
             <div class="cli-block">
               <div class="cli-block-head">
                 <h3>{{ t('plan.cliHeading', { count: selectedCount }) }}</h3>
-                <button
-                  type="button"
-                  class="ui-btn secondary compact"
-                  :disabled="!canCopyCli"
-                  @click="copyCli"
-                >
-                  {{ t('plan.copyCli') }}
-                </button>
               </div>
               <pre class="cli-preview" :aria-label="t('plan.cliPreviewAria')">{{
                 cliText === '' ? t('plan.noSelection') : cliText
               }}</pre>
             </div>
-            <div class="cli-block">
+            <div class="cli-block rollback">
               <div class="cli-block-head">
                 <h3>{{ t('plan.rollbackHeading') }}</h3>
-                <button
-                  type="button"
-                  class="ui-btn secondary compact"
-                  :disabled="rollbackText === ''"
-                  @click="copyRollback"
-                >
-                  {{ t('plan.copyRollback') }}
-                </button>
               </div>
               <pre class="cli-preview" :aria-label="t('plan.rollbackPreviewAria')">{{
                 rollbackText === '' ? t('plan.noSelection') : rollbackText

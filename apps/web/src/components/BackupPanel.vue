@@ -24,12 +24,12 @@ async function onFile(event: Event): Promise<void> {
   <section class="panel" aria-labelledby="backup-title">
     <div class="panel-head">
       <h2 id="backup-title">{{ t('panel.backup') }}</h2>
-      <span v-if="store.backupBusy" class="ui-badge warn">hashing…</span>
+      <span v-if="store.backupBusy" class="ui-badge warn">{{ t('backup.hashing') }}</span>
     </div>
 
     <div class="panel-body">
       <label class="field">
-        <span>Paste `diff all` output</span>
+        <span>{{ t('backup.pasteLabel') }}</span>
         <textarea
           v-model="pasteText"
           rows="6"
@@ -39,44 +39,44 @@ async function onFile(event: Event): Promise<void> {
       </label>
       <div class="row">
         <button type="button" class="btn" :disabled="store.backupBusy" @click="onPaste">
-          Parse pasted backup
+          {{ t('backup.parse') }}
         </button>
         <label class="btn btn-quiet">
-          Load .txt file
+          {{ t('backup.loadFile') }}
           <input type="file" accept=".txt,.log,text/plain" hidden @change="onFile" />
         </label>
       </div>
 
       <p v-if="store.backup === null && store.backupRejection === null" class="empty">
-        No backup loaded. Parsing runs the firmware version gate before anything else.
+        {{ t('backup.empty') }}
       </p>
 
       <div v-if="store.backupRejection !== null" class="alert alert-error" role="alert">
-        <strong>Unsupported firmware version.</strong>
+        <strong>{{ t('backup.unsupportedTitle') }}</strong>
         <span>
-          Raw version:
-          <code>{{ store.backupRejection.gate.ok === false ? (store.backupRejection.gate.rawVersion ?? 'missing') : '' }}</code>
-          — gate code
+          {{ t('backup.rawVersion') }}
+          <code>{{ store.backupRejection.gate.ok === false ? (store.backupRejection.gate.rawVersion ?? t('common.missing')) : '' }}</code>
+          {{ t('backup.gateCode') }}
           <code>{{ store.backupRejection.gate.ok === false ? store.backupRejection.gate.code : '' }}</code>.
-          No further processing happens for this backup.
+          {{ t('backup.rejectionNote') }}
         </span>
       </div>
 
       <dl v-if="store.backup !== null" class="kv">
         <div>
-          <dt>Firmware</dt>
-          <dd><code>{{ store.backup.version.raw }}</code> (family {{ store.backup.version.family }})</dd>
+          <dt>{{ t('backup.firmware') }}</dt>
+          <dd><code>{{ store.backup.version.raw }}</code> {{ t('backup.family', { family: store.backup.version.family }) }}</dd>
         </div>
         <div>
-          <dt>Craft name</dt>
+          <dt>{{ t('backup.craftName') }}</dt>
           <dd>{{ store.backup.identity.craftName ?? '—' }}</dd>
         </div>
         <div>
-          <dt>Build date</dt>
+          <dt>{{ t('backup.buildDate') }}</dt>
           <dd>{{ store.backup.identity.buildDate ?? '—' }}</dd>
         </div>
         <div>
-          <dt>Git hash</dt>
+          <dt>{{ t('backup.gitHash') }}</dt>
           <dd>{{ store.backup.identity.gitHash ?? '—' }}</dd>
         </div>
       </dl>
@@ -85,7 +85,7 @@ async function onFile(event: Event): Promise<void> {
         <div class="ui-disclosure-body">
           <dl class="kv">
             <div>
-              <dt>Backup SHA-256</dt>
+              <dt>{{ t('backup.sha256') }}</dt>
               <dd><code class="sha">{{ store.backup.sha256 }}</code></dd>
             </div>
           </dl>

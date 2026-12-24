@@ -19,7 +19,7 @@ import {
   type DroneClass,
 } from '@pilottune/stick-capture';
 import { copyText, downloadTextFile } from '../lib/clipboard';
-import { useI18n } from '../lib/i18n';
+import { useI18n, type MessageKey } from '../lib/i18n';
 import { RATE_AXES, ratePreviewCliLines, readRatesCli } from '../lib/rates';
 import { useAppStore } from '../stores/app';
 import { useSessionStore } from '../stores/session';
@@ -30,16 +30,16 @@ const { t } = useI18n();
 
 interface Preset {
   readonly id: string;
-  readonly label: string;
+  readonly labelKey: MessageKey;
   readonly droneClass: DroneClass | null;
   readonly angle: number | null;
 }
 
 const PRESETS: readonly Preset[] = [
-  { id: 'race', label: '5" Race 55°', droneClass: '5-inch-racing', angle: 55 },
-  { id: 'freestyle', label: '5" Freestyle 30°', droneClass: '5-inch-freestyle', angle: 30 },
-  { id: 'whoop', label: 'TinyWhoop 25°', droneClass: 'tinywhoop-1s', angle: 25 },
-  { id: 'custom', label: 'Custom', droneClass: null, angle: null },
+  { id: 'race', labelKey: 'dna.presetRace', droneClass: '5-inch-racing', angle: 55 },
+  { id: 'freestyle', labelKey: 'dna.presetFreestyle', droneClass: '5-inch-freestyle', angle: 30 },
+  { id: 'whoop', labelKey: 'dna.presetWhoop', droneClass: 'tinywhoop-1s', angle: 25 },
+  { id: 'custom', labelKey: 'dna.presetCustom', droneClass: null, angle: null },
 ];
 
 const EXAMPLE_RATES: DnaRates = {
@@ -135,17 +135,17 @@ function onPreset(kind: 'source' | 'target', event: Event): void {
 function useCurrentSessionRates(): void {
   copyNote.value = null;
   if (store.backup === null) {
-    notice.value = 'Load a gated `diff all` backup first.';
+    notice.value = t('dna.needBackup');
     return;
   }
   const rates = readRatesCli(store.backup, store.logHeader?.rawHeaders ?? null);
   if (rates.ratesType !== 'ACTUAL') {
-    notice.value = `rates_type is ${rates.ratesType ?? 'missing'}. Only ACTUAL rates can be transferred.`;
+    notice.value = t('dna.onlyActual', { type: rates.ratesType ?? t('common.missing') });
     return;
   }
   const { roll, pitch, yaw } = rates.axes;
   if (roll === null || pitch === null || yaw === null) {
-    notice.value = 'roll/pitch/yaw Actual Rates are incomplete in this backup.';
+    notice.value = t('dna.incomplete');
     return;
   }
   sourceRates.value = { roll, pitch, yaw };
@@ -154,10 +154,10 @@ function useCurrentSessionRates(): void {
   if (camera !== null) {
     sourceAngle.value = camera.deg;
     sourcePreset.value = 'custom';
-    notice.value = `Loaded session rates and camera angle ${camera.deg}° (${camera.source}).`;
+    notice.value = t('dna.loadedWithAngle', { deg: camera.deg, source: camera.source });
   } else {
     sourcePreset.value = 'custom';
-    notice.value = 'Loaded session rates. Camera angle is absent: set the source angle manually.';
+    notice.value = t('dna.loadedNoAngle');
   }
 }
 
@@ -225,7 +225,7 @@ function yawRollRatio(rates: DnaRates): number | null {
 
 function ratioText(rates: DnaRates): string {
   const ratio = yawRollRatio(rates);
-  return ratio === null ? 'n/a' : ratio.toFixed(2);
+  return ratio === null ? t('dna.notApplicable') : ratio.toFixed(2);
 }
 
 const tableRows = computed(() =>
@@ -249,9 +249,9 @@ const tableRows = computed(() =>
 // ---------- CLI / JSON ----------
 const targetCli = computed(() => {
   const lines = [
-    `# Pilot DNA transfer: source ${sourceAngle.value} deg -> target ${targetAngle.value} deg`,
-    `# tilt compensation blend ${blendPct.value}% (review camera geometry)`,
-    '# Review before pasting. Save `diff all` first.',
+    t('dna.cliSourceComment', { source: sourceAngle.value, target: targetAngle.value }),
+    t('dna.cliBlendComment', { pct: blendPct.value }),
+    t('dna.cliReviewComment'),
   ];
   for (const axis of RATE_AXES) {
     lines.push(...ratePreviewCliLines(axis, transferResult.value.target[axis]));
@@ -262,15 +262,13 @@ const targetCli = computed(() => {
 async function copyTargetCli(): Promise<void> {
   const outcome = await copyText(targetCli.value);
   copyNote.value =
-    outcome === 'copied'
-      ? 'Target CLI copied. Review before pasting: save `diff all` first.'
-      : 'Clipboard unavailable; select the target CLI text below.';
+    outcome === 'copied' ? t('dna.copyNoteCopied') : t('dna.copyNoteFallback');
 }
 
 function exportDna(): void {
   const dna = createPilotDna(sourceClass.value, sourceAngle.value, sourceRates.value);
   downloadTextFile('pilot-dna-v1.json', encodePilotDnaJson(dna));
-  notice.value = 'Pilot DNA exported. It contains rates, class and camera angle only: no log or backup text.';
+  notice.value = t('dna.exported');
 }
 
 async function onImportDna(event: Event): Promise<void> {
@@ -282,7 +280,7 @@ async function onImportDna(event: Event): Promise<void> {
   try {
     text = await file.text();
   } catch {
-    dnaError.value = 'The file could not be read.';
+    dnaError.value = t('dna.importReadError');
     return;
   }
   const result = parsePilotDnaJson(text);
@@ -296,7 +294,7 @@ async function onImportDna(event: Event): Promise<void> {
   sourceAngle.value = result.dna.cameraAngleDeg;
   sourcePreset.value = 'custom';
   ratesOrigin.value = 'imported';
-  notice.value = 'Pilot DNA imported. The backup and plan are unchanged.';
+  notice.value = t('dna.imported');
 }
 
 function onRange(field: 'blend' | 'center' | 'max', event: Event): void {
@@ -313,27 +311,26 @@ function onRange(field: 'blend' | 'center' | 'max', event: Event): void {
   <section class="panel" aria-labelledby="dna-title">
     <div class="panel-head">
       <h2 id="dna-title">{{ t('panel.dna') }}</h2>
-      <span class="chip">{{ ratesOrigin === 'session' ? 'session rates' : ratesOrigin === 'imported' ? 'imported DNA' : 'example rates' }}</span>
+      <span class="chip">{{ ratesOrigin === 'session' ? t('dna.originSession') : ratesOrigin === 'imported' ? t('dna.originImported') : t('dna.originExample') }}</span>
     </div>
 
     <div class="panel-body">
       <p class="empty">
-        Carry Actual Rates between quad classes and camera angles. The tilt geometry is a
-        first-principles convention, not a substitute for flight feel — see Technical details.
+        {{ t('dna.lede') }}
       </p>
 
       <div class="row">
         <button type="button" class="btn btn-quiet" @click="useCurrentSessionRates">
-          Use current session rates
+          {{ t('dna.useSession') }}
         </button>
-        <button type="button" class="btn btn-quiet" @click="exportDna">Export DNA JSON</button>
+        <button type="button" class="btn btn-quiet" @click="exportDna">{{ t('dna.exportJson') }}</button>
         <label class="btn btn-quiet">
-          Import DNA JSON
+          {{ t('dna.importJson') }}
           <input
             type="file"
             accept=".json,application/json"
             hidden
-            aria-label="Import Pilot DNA JSON"
+            :aria-label="t('dna.importAria')"
             @change="onImportDna"
           />
         </label>
@@ -341,105 +338,105 @@ function onRange(field: 'blend' | 'center' | 'max', event: Event): void {
 
       <p v-if="notice !== null" class="empty" role="status">{{ notice }}</p>
       <p v-if="dnaError !== null" class="alert alert-error" role="alert">
-        DNA import rejected: {{ dnaError }} Current rates are unchanged.
+        {{ t('dna.dnaErrorBefore') }} {{ dnaError }} {{ t('dna.dnaErrorAfter') }}
       </p>
 
       <div class="curve-controls">
         <label class="field">
-          <span>Source preset</span>
+          <span>{{ t('dna.sourcePreset') }}</span>
           <select
             :value="sourcePreset"
-            aria-label="Source class and camera-angle preset"
+            :aria-label="t('dna.sourcePresetAria')"
             @change="onPreset('source', $event)"
           >
             <option v-for="preset in PRESETS" :key="`s-${preset.id}`" :value="preset.id">
-              {{ preset.label }}
+              {{ t(preset.labelKey) }}
             </option>
           </select>
         </label>
         <label class="field">
-          <span>Target preset</span>
+          <span>{{ t('dna.targetPreset') }}</span>
           <select
             :value="targetPreset"
-            aria-label="Target class and camera-angle preset"
+            :aria-label="t('dna.targetPresetAria')"
             @change="onPreset('target', $event)"
           >
             <option v-for="preset in PRESETS" :key="`t-${preset.id}`" :value="preset.id">
-              {{ preset.label }}
+              {{ t(preset.labelKey) }}
             </option>
           </select>
         </label>
         <label class="field">
-          <span>Source angle · {{ sourceAngle }}°</span>
+          <span>{{ t('dna.sourceAngle', { deg: sourceAngle }) }}</span>
           <input
             v-model.number="sourceAngle"
             type="range"
             min="0"
             max="90"
             step="1"
-            aria-label="Source camera angle in degrees"
+            :aria-label="t('dna.sourceAngleAria')"
           />
         </label>
         <label class="field">
-          <span>Target angle · {{ targetAngle }}°</span>
+          <span>{{ t('dna.targetAngle', { deg: targetAngle }) }}</span>
           <input
             v-model.number="targetAngle"
             type="range"
             min="0"
             max="90"
             step="1"
-            aria-label="Target camera angle in degrees"
+            :aria-label="t('dna.targetAngleAria')"
           />
         </label>
         <label class="field">
-          <span>Tilt compensation blend · {{ blendPct }}%</span>
+          <span>{{ t('dna.blend', { pct: blendPct }) }}</span>
           <input
             :value="blendPct"
             type="range"
             min="0"
             max="100"
             step="5"
-            aria-label="Tilt compensation blend percent"
+            :aria-label="t('dna.blendAria')"
             @input="onRange('blend', $event)"
           />
         </label>
         <label class="field">
-          <span>Center scale · {{ centerScale.toFixed(2) }}×</span>
+          <span>{{ t('dna.centerScale', { value: centerScale.toFixed(2) }) }}</span>
           <input
             :value="centerScale"
             type="range"
             min="0.5"
             max="1.5"
             step="0.05"
-            aria-label="Center sensitivity multiplier"
+            :aria-label="t('dna.centerScaleAria')"
             @input="onRange('center', $event)"
           />
         </label>
         <label class="field">
-          <span>Max scale · {{ maxScale.toFixed(2) }}×</span>
+          <span>{{ t('dna.maxScale', { value: maxScale.toFixed(2) }) }}</span>
           <input
             :value="maxScale"
             type="range"
             min="0.5"
             max="1.5"
             step="0.05"
-            aria-label="Maximum rate multiplier"
+            :aria-label="t('dna.maxScaleAria')"
             @input="onRange('max', $event)"
           />
         </label>
       </div>
 
-      <h3>Source (solid) vs target (dashed)</h3>
+      <h3>{{ t('dna.chartTitle') }}</h3>
       <div class="dna-charts">
         <figure v-for="chart in charts" :key="chart.axis" class="dna-chart">
           <svg
             :viewBox="`0 0 ${CHART.w} ${CHART.h}`"
             class="curve-svg"
             role="img"
-            :aria-label="`${chart.axis} Actual Rates, stick percent horizontal, degrees per second vertical. Solid line is the source, dashed is the transferred target. Vertical range plus or minus ${chart.max} degrees per second.`"
+            :aria-label="t('dna.chartAria', { axis: chart.axis, max: chart.max })"
           >
-            <text x="6" y="12" class="axis-label">{{ chart.axis }} · deg/s</text>
-            <text :x="CHART.right" y="12" text-anchor="end" class="axis-label">Stick % →</text>
+            <text x="6" y="12" class="axis-label">{{ chart.axis }} · {{ t('common.degPerSec') }}</text>
+            <text :x="CHART.right" y="12" text-anchor="end" class="axis-label">{{ t('common.stickPct') }}</text>
             <g aria-hidden="true">
               <line
                 :x1="CHART.left"
@@ -470,35 +467,44 @@ function onRange(field: 'blend' | 'center' | 'max', event: Event): void {
             <polyline :points="chart.targetPath" class="curve-line curve-preview" />
           </svg>
           <figcaption class="chart-caption">
-            {{ chart.axis }} · ±{{ chart.max }} deg/s ·
-            {{ transferResult.target[chart.axis].rcRate * 10 }} center,
-            {{ transferResult.target[chart.axis].srate * 10 }} max
+            {{
+              t('dna.chartCaption', {
+                axis: chart.axis,
+                max: chart.max,
+                center: transferResult.target[chart.axis].rcRate * 10,
+                maxRate: transferResult.target[chart.axis].srate * 10,
+              })
+            }}
           </figcaption>
         </figure>
       </div>
 
       <p class="curve-legend" aria-hidden="true">
-        <span class="legend-swatch legend-current"></span> Source
-        <span class="legend-swatch legend-preview"></span> Target
+        <span class="legend-swatch legend-current"></span> {{ t('dna.legendSource') }}
+        <span class="legend-swatch legend-preview"></span> {{ t('dna.legendTarget') }}
       </p>
 
-      <h3>Before → after</h3>
+      <h3>{{ t('dna.beforeAfter') }}</h3>
       <p class="empty">
-        yaw scale {{ transferResult.yawScale.toFixed(3) }}
-        (physical {{ transferResult.yawScaleRaw.toFixed(3) }}, blend
-        {{ Math.round(transferResult.tiltBlend * 100) }}%)
-        <span v-if="transferResult.clamped" class="chip chip-caution">clamped</span>
-        <span v-else class="chip chip-ok">within corridor</span>
+        {{
+          t('dna.yawScale', {
+            scale: transferResult.yawScale.toFixed(3),
+            physical: transferResult.yawScaleRaw.toFixed(3),
+            blend: Math.round(transferResult.tiltBlend * 100),
+          })
+        }}
+        <span v-if="transferResult.clamped" class="chip chip-caution">{{ t('dna.clamped') }}</span>
+        <span v-else class="chip chip-ok">{{ t('dna.withinCorridor') }}</span>
       </p>
       <div class="table-scroll">
-        <table class="table" aria-label="Pilot DNA rate comparison, before and after">
+        <table class="table" :aria-label="t('dna.tableAria')">
           <thead>
             <tr>
-              <th scope="col">Axis</th>
-              <th scope="col">Center deg/s</th>
-              <th scope="col">Max deg/s</th>
-              <th scope="col">Expo %</th>
-              <th scope="col">yaw/roll</th>
+              <th scope="col">{{ t('dna.colAxis') }}</th>
+              <th scope="col">{{ t('dna.colCenter') }}</th>
+              <th scope="col">{{ t('dna.colMax') }}</th>
+              <th scope="col">{{ t('dna.colExpo') }}</th>
+              <th scope="col">{{ t('dna.colYawRoll') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -513,15 +519,13 @@ function onRange(field: 'blend' | 'center' | 'max', event: Event): void {
         </table>
       </div>
 
-      <ul v-if="transferResult.warnings.length > 0" class="dna-warnings" aria-label="Transfer warnings">
+      <ul v-if="transferResult.warnings.length > 0" class="dna-warnings" :aria-label="t('dna.warningsAria')">
         <li v-for="(warning, index) in transferResult.warnings" :key="index" class="alert alert-caution">
           {{ warning }}
         </li>
       </ul>
       <p class="chart-caption">
-        Yaw projection from a flat coordinated turn. Camera angles are clamped to 5–75° for the
-        formula and the yaw scale to 0.6–1.8. Class labels are metadata; only the visible scale
-        sliders change the rates. See Technical details for open verification items.
+        {{ t('dna.caption') }}
       </p>
       <details class="ui-disclosure">
         <summary>{{ t('common.technicalDetails') }}</summary>
@@ -531,11 +535,11 @@ function onRange(field: 'blend' | 'center' | 'max', event: Event): void {
       </details>
 
       <div class="row">
-        <button type="button" class="btn" @click="copyTargetCli">Copy Target CLI</button>
-        <span class="chip chip-caution">review before pasting · save diff all first</span>
+        <button type="button" class="btn" @click="copyTargetCli">{{ t('dna.copyCli') }}</button>
+        <span class="chip chip-caution">{{ t('common.reviewBeforePaste') }}</span>
       </div>
       <p v-if="copyNote !== null" class="empty" role="status">{{ copyNote }}</p>
-      <pre class="cli-preview" aria-label="Target rates CLI">{{ targetCli }}</pre>
+      <pre class="cli-preview" :aria-label="t('dna.targetCliAria')">{{ targetCli }}</pre>
     </div>
   </section>
 </template>
