@@ -15,14 +15,8 @@ const copyState = ref<'idle' | 'copied' | 'fallback'>('idle');
 const clipboardReady = isClipboardAvailable();
 const selectedKeys = ref<ReadonlySet<string>>(new Set());
 
-/** A plan only applies to the mode/profile that produced it and an open gate. */
-const activePlan = computed(() => {
-  const plan = store.plan;
-  if (plan === null) return null;
-  if (plan.mode !== store.mode || plan.profile !== store.profile) return null;
-  if (!store.planGate.ok) return null;
-  return plan;
-});
+// One shared stale-check: mode/profile, gate, and evidence fingerprint.
+const activePlan = computed(() => store.activePlan);
 
 // A new plan starts with every allowed recommendation selected. Watch the
 // object, not the id: the id is deterministic per mode + backup, so a rebuild
@@ -145,12 +139,16 @@ function selectFallback(event: Event): void {
       <p v-if="store.planGate.ok === false" class="alert alert-error" role="alert">
         <strong>{{ t('plan.blocked') }}</strong> {{ gateReasonText(store.planGate.reason) }}
       </p>
+      <p v-if="store.stalePlanBlocked" class="alert alert-caution" role="status">
+        {{ t('plan.staleBlocked') }}
+      </p>
 
       <div class="ui-row-center">
         <button
           v-if="activePlan === null"
           type="button"
           class="ui-btn primary"
+          :disabled="store.analysisBusy"
           @click="store.buildPlanNow()"
         >
           {{ t('plan.build') }}
@@ -159,10 +157,12 @@ function selectFallback(event: Event): void {
           v-else
           type="button"
           class="ui-btn ghost compact"
+          :disabled="store.analysisBusy"
           @click="store.buildPlanNow()"
         >
           {{ t('plan.rebuild') }}
         </button>
+        <span v-if="store.analysisBusy" class="ui-badge warn">{{ t('plan.analysisBusy') }}</span>
         <span v-if="activePlan !== null" class="ui-badge">
           {{ t('plan.firmware') }} {{ activePlan.firmware.raw }}
         </span>
@@ -178,7 +178,12 @@ function selectFallback(event: Event): void {
         <div v-if="activePlan.deltas.length === 0" class="ui-empty">
           <span class="ui-empty-icon" aria-hidden="true">◎</span>
           <p>{{ t('plan.noDeltas') }}</p>
-          <button type="button" class="ui-btn secondary" @click="store.buildPlanNow()">
+          <button
+            type="button"
+            class="ui-btn secondary"
+            :disabled="store.analysisBusy"
+            @click="store.buildPlanNow()"
+          >
             {{ t('plan.build') }}
           </button>
         </div>

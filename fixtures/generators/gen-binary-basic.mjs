@@ -240,8 +240,16 @@ const extraHeaders2026 = [
   // Session 2's header block already begins with the documented log start
   // marker line, so concatenating it after the junk gap is exactly the
   // documented multi-log .bbl structure.
+  // Session 2 has a different identity header: switching sessions must use
+  // the selected session's header, not the first/last overwritten one.
+  const extraHeaders2026Session2 = extraHeaders2026.map((line) => {
+    if (line.startsWith('H Craft name:')) return 'H Craft name:PT-BIN-27';
+    if (line.startsWith('H build_date:')) return 'H build_date:2026-12-22T12:00:00Z';
+    if (line.startsWith('H git_hash:')) return 'H git_hash:b2c3d4e';
+    return line;
+  });
   const session2 = encodeSession({
-    extraHeaders: extraHeaders2026,
+    extraHeaders: extraHeaders2026Session2,
     layout: layout2026,
     seed: 20261204,
     frameCount: 900,
@@ -263,9 +271,13 @@ const extraHeaders2026 = [
     family: '2026.12+',
     multiSession: true,
     identity: { craft_name: 'PT-BIN-26', build_date: '2026-12-21T12:00:00Z', git_hash: 'a1b2c3d' },
+    sessionIdentities: [
+      { craft_name: 'PT-BIN-26', build_date: '2026-12-21T12:00:00Z', git_hash: 'a1b2c3d' },
+      { craft_name: 'PT-BIN-27', build_date: '2026-12-22T12:00:00Z', git_hash: 'b2c3d4e' },
+    ],
     limitations: [
       ...commonMeta.limitations,
-      'Two sessions (1200 + 900 frames) with ignored non-Blackbox bytes between them; exercises the documented multi-log .bbl structure.',
+      'Two sessions (1200 + 900 frames) with different craft_name/build_date/git_hash headers and ignored non-Blackbox bytes between them; exercises the documented multi-log .bbl structure.',
     ],
   });
 }

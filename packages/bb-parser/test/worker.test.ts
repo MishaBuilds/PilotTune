@@ -68,6 +68,34 @@ describe('docs/03 §4.1 worker protocol: end-to-end through a fake port pair', (
     // The full summary is still exact: nothing was lost, only not retained.
     expect(result.summary?.totalFrames).toBe(1500);
   });
+
+  it('collects multi-session headers keyed by session index', async () => {
+    const first = buildLog(3, { craftName: 'PT-FIRST', buildDate: '2026-11-01T10:00:00Z' });
+    const secondHeaders = [
+      'H Product:Betaflight',
+      'H Firmware revision:Betaflight 4.5.0',
+      'H craft_name:PT-SECOND',
+      'H build_date:2026-11-02T10:00:00Z',
+      'H git_hash:pt4n5y0',
+      'H Field names:time,rcCommand[0],rcCommand[1],rcCommand[2],rcCommand[3]',
+    ];
+    const second = [
+      ...secondHeaders,
+      'I 1000,0,0,0,1000',
+      'I 1500,0,0,0,1000',
+      '',
+    ].join('\n');
+    const text = `${first}\n${second}`;
+    const wiring = setup(100);
+    const result = await wiring.driver.run(asChunks(text, 32));
+    expect(result.error).toBeNull();
+    expect(result.headers.size).toBe(2);
+    expect(result.headers.get(0)?.identity.craftName).toBe('PT-FIRST');
+    expect(result.headers.get(1)?.identity.craftName).toBe('PT-SECOND');
+    expect(result.headers.get(1)?.identity.buildDate).toBe('2026-11-02T10:00:00Z');
+    expect(result.header?.identity.craftName).toBe('PT-FIRST');
+    expect(result.summary?.sessions.map((session) => session.frameCount)).toEqual([3, 2]);
+  });
 });
 
 describe('docs/03 §4.1 backpressure: at most two unacknowledged chunks', () => {

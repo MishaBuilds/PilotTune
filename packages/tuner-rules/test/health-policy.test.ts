@@ -150,7 +150,7 @@ describe('stick-first health is always insufficient', () => {
       fullLoopInput({
         mode: 'stick-first',
         backup: makeBackup(
-          ['set craft_name = Mach1', 'set motor_poles = 14', 'set thrust_linear = OFF'],
+          ['set craft_name = Mach1', 'set motor_poles = 14', 'set thrust_linear = 0'],
           '2025.12',
           NO_ID,
         ),

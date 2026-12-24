@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   FcClient,
   FcClientError,
@@ -9,7 +9,7 @@ import {
   type NavigatorWithSerial,
 } from '@pilottune/fc-client';
 import { cliBlockText, rollbackBlockText } from '../lib/cli-text';
-import { setCommandsFromCliBlock } from '../lib/fc-cli';
+import { setCommandsFromCliBlock, planBackupMatches } from '../lib/fc-cli';
 import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
@@ -31,17 +31,44 @@ const errorText = ref<string | null>(null);
 
 let client: FcClient | null = null;
 
+const activePlan = computed(() => store.activePlan);
 const planWritable = computed(
-  () => store.plan !== null && store.plan.writeRecommendationsAllowed,
+  () => activePlan.value !== null && activePlan.value.writeRecommendationsAllowed,
+);
+const backupMatchesPlan = computed(() =>
+  planBackupMatches(activePlan.value, backupSha.value),
+);
+const backupMismatch = computed(
+  () =>
+    backupSha.value !== null &&
+    store.plan !== null &&
+    store.plan.backupSha256 !== backupSha.value,
 );
 const canApply = computed(
   () =>
     connection.value === 'open' &&
     planWritable.value &&
     backupConfirmed.value &&
-    backupSha.value !== null &&
+    backupMatchesPlan.value &&
     !busy.value,
 );
+const canRollback = computed(
+  () =>
+    connection.value === 'open' &&
+    planWritable.value &&
+    backupMatchesPlan.value &&
+    !busy.value &&
+    (lastApplyOk.value || backupConfirmed.value),
+);
+
+function resetWriteConfirmation(): void {
+  backupConfirmed.value = false;
+  lastApplyOk.value = false;
+}
+
+// Any new backup or rebuilt plan invalidates earlier write confirmations.
+watch(() => store.backup, resetWriteConfirmation);
+watch(() => store.plan, resetWriteConfirmation);
 
 function describeError(error: unknown): string {
   if (error instanceof FcClientError) return `${error.code}: ${error.message}`;
@@ -68,7 +95,9 @@ async function connect(): Promise<void> {
     const next = new FcClient({ transport });
     await next.open();
     client = next;
+    resetWriteConfirmation();
     metadata.value = await next.readMetadata();
+    resetWriteConfirmation();
     connection.value = 'open';
     message.value = t('fc.msgConnected');
   } catch (error) {
@@ -102,11 +131,11 @@ async function readBackup(): Promise<void> {
   errorText.value = null;
   message.value = null;
   try {
+    resetWriteConfirmation();
     const backup = await client.readDiffAll();
     await store.loadBackupText(backup.text);
     backupSha.value = backup.sha256;
-    backupConfirmed.value = false;
-    lastApplyOk.value = false;
+    resetWriteConfirmation();
     message.value = t('fc.msgBackupCaptured', { chars: backup.text.length });
   } catch (error) {
     errorText.value = describeError(error);
@@ -116,8 +145,10 @@ async function readBackup(): Promise<void> {
 }
 
 async function applyBlock(kind: 'plan' | 'rollback'): Promise<void> {
-  if (client === null || store.plan === null || !canApply.value) return;
-  const block = kind === 'rollback' ? rollbackBlockText(store.plan) : cliBlockText(store.plan);
+  const plan = activePlan.value;
+  if (client === null || plan === null || !backupMatchesPlan.value) return;
+  if (kind === 'plan' ? !canApply.value : !canRollback.value) return;
+  const block = kind === 'rollback' ? rollbackBlockText(plan) : cliBlockText(plan);
   const commands = setCommandsFromCliBlock(block);
   if (commands.length === 0) return;
   const label = kind === 'rollback' ? t('fc.kindRollback') : t('fc.kindPlan');
@@ -132,9 +163,10 @@ async function applyBlock(kind: 'plan' | 'rollback'): Promise<void> {
   errorText.value = null;
   message.value = null;
   try {
+    // Bind the client check to the plan's evidence hash, never to itself.
     const result = await client.applyCommands(commands, {
       backupConfirmed: true,
-      ...(backupSha.value !== null ? { backupSha256: backupSha.value } : {}),
+      backupSha256: plan.backupSha256,
     });
     lastApplyOk.value = result.ok;
     if (result.ok) {
@@ -249,6 +281,10 @@ async function save(): Promise<void> {
           </div>
         </details>
 
+        <p v-if="backupMismatch" class="alert alert-error" role="alert">
+          {{ t('fc.msgBackupMismatch') }}
+        </p>
+
         <label v-if="backupSha !== null" class="check-row">
           <input v-model="backupConfirmed" type="checkbox" />
           <span>{{ t('fc.confirmBackup') }}</span>
@@ -267,7 +303,7 @@ async function save(): Promise<void> {
             <button
               type="button"
               class="btn btn-quiet"
-              :disabled="!canApply"
+              :disabled="!canRollback"
               @click="applyBlock('rollback')"
             >
               {{ t('fc.rollback') }}

@@ -33,15 +33,22 @@ describe('MSP v1 framing', () => {
     expect(frames.map((frame) => frame.command)).toEqual([1, 2]);
   });
 
-  it('rejects a checksum mismatch', () => {
+  it('rejects a checksum mismatch and recovers on the next valid frame', () => {
     const frame = mspResponse(3, [4, 5, 2]);
     frame[frame.length - 1] = (frame[frame.length - 1]! ^ 0xff) & 0xff;
     const parser = new MspV1Parser();
-    expect(() => parser.push(frame)).toThrowError(FcClientError);
+    let failure: unknown = null;
     try {
       parser.push(frame);
     } catch (error) {
-      expect((error as FcClientError).code).toBe('PROTOCOL_ERROR');
+      failure = error;
     }
+    expect(failure).toBeInstanceOf(FcClientError);
+    expect((failure as FcClientError).code).toBe('PROTOCOL_ERROR');
+    // The corrupted frame was dropped, so the parser recovers cleanly.
+    const recovered = parser.push(mspResponse(3, [4, 5, 2]));
+    expect(recovered).toHaveLength(1);
+    expect(recovered[0]?.command).toBe(3);
+    expect(Array.from(recovered[0]?.payload ?? [])).toEqual([4, 5, 2]);
   });
 });

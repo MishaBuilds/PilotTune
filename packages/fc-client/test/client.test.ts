@@ -147,6 +147,18 @@ describe('FcClient guarded writes', () => {
     expect(transport.writtenText()).toContain('save\r\n');
   });
 
+  it('reading a fresh diff all resets the prior apply success', async () => {
+    const { client } = await withBackup([
+      text('set foo = 1\r\n# '),
+      BACKUP_RESPONSE,
+    ]);
+    await client.applyCommands(['set foo = 1'], { backupConfirmed: true });
+    await client.readDiffAll();
+    await expect(client.saveConfig({ confirm: true })).rejects.toMatchObject({
+      code: 'BACKUP_REQUIRED',
+    });
+  });
+
   it('stops on a partial CLI error and never saves the batch', async () => {
     const { client, transport } = await withBackup([
       text('set foo = 1\r\n# '),
@@ -196,6 +208,17 @@ describe('FcClient guarded writes', () => {
     expect((error as FcClientError).message).toContain('do not retry');
     const saves = transport.writtenText().split('save\r\n').length - 1;
     expect(saves).toBe(1);
+  });
+
+  it('reports a CLI error on save instead of a false success', async () => {
+    const { client } = await withBackup([
+      text('set foo = 1\r\n# '),
+      text('### ERROR: save failed\r\n# '),
+    ]);
+    await client.applyCommands(['set foo = 1'], { backupConfirmed: true });
+    await expect(client.saveConfig({ confirm: true })).rejects.toMatchObject({
+      code: 'PROTOCOL_ERROR',
+    });
   });
 
   it('treats a disconnect after save as a reboot', async () => {

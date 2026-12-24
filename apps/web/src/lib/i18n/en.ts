@@ -372,6 +372,9 @@ export const en = {
   'plan.blocked': 'Blocked.',
   'plan.build': 'Build change plan',
   'plan.rebuild': 'Rebuild plan',
+  'plan.analysisBusy': 'analysis running',
+  'plan.staleBlocked':
+    'Evidence changed after this plan was built. The old plan is hidden and cannot be copied, shared, or applied. Rebuild the plan.',
   'plan.writeRecommendations': 'write recommendations',
   'plan.writeAllowed': 'allowed',
   'plan.writeBlocked': 'blocked',
@@ -871,7 +874,9 @@ export const en = {
   'fc.readBackup': 'Read diff all backup',
   'fc.sessionBackupSha': 'Session backup SHA-256:',
   'fc.confirmBackup':
-    'I saved this backup and confirm it came from this connection.',
+    'I saved this backup and confirm it matches the open plan backup before writing.',
+  'fc.msgBackupMismatch':
+    'Session backup SHA-256 differs from the open plan backup. Writes stay blocked until they match.',
   'fc.applyPlan': 'Apply plan CLI (no save)',
   'fc.rollback': 'Rollback (no save)',
   'fc.saveToFc': 'Save to FC (explicit)',

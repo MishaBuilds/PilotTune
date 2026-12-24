@@ -118,6 +118,8 @@ export interface SameSessionCheck {
 // ---------- Section 4: Blackbox parsing ----------
 
 export interface BlackboxLogHeader {
+  /** 0-based session index in file order; headers are stored per session. */
+  readonly sessionIndex?: number;
   readonly version: BetaflightVersion;
   readonly rawVersion: string;
   readonly identity: CraftIdentity;

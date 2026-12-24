@@ -30,7 +30,7 @@ const COMPLETE_45 = [
   'set dyn_idle_i_gain = 7',
   'set dyn_idle_max_increase = 45',
   'set dshot_idle_value = 550',
-  'set thrust_linear = ON',
+  'set thrust_linear = 0',
   'set vbat_sag_compensation = 0',
   'set yaw_spin_recovery = ON',
   'set feedforward_jitter_factor = 0',
@@ -243,9 +243,31 @@ describe('stick-first plan flow', () => {
     expect(result.plan.blockers[0]?.message).toContain('seven items');
   });
 
-  it('throttle-nonlinearity + thrust_linear OFF proposes the discrete ON delta', () => {
+  it('throttle-nonlinearity + numeric thrust_linear = 0 is diagnostic-only, never ON/OFF', () => {
+    const backup = makeBackup(COMPLETE_45, '4.5', LOG_IDENTITY.identity);
+    const result = buildChangePlan(
+      stickFirstInput({
+        backup,
+        stickFirstAudit: buildStickFirstAudit(backup),
+        questionnaire: makeQuestionnaire([
+          { id: 'throttle-nonlinearity', severity: 'moderate', notes: null },
+        ]),
+      }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan.deltas.find((d) => d.key === 'thrust_linear')).toBeUndefined();
+    expect(result.plan.cliBlock).not.toContain('set thrust_linear');
+    expect(result.plan.cliBlock).not.toContain('thrust_linear = ON');
+    const diagnostic = result.plan.diagnostics.find((d) => d.key === 'thrust_linear');
+    expect(diagnostic?.code).toBe('PROFILE_WEIGHT_DECISION');
+    expect(diagnostic?.message).toContain('numeric');
+    expect(diagnostic?.message).toContain('0');
+  });
+
+  it('legacy ON/OFF thrust_linear tokens are rejected as non-numeric with no delta', () => {
     const lines = COMPLETE_45.map((line) =>
-      line === 'set thrust_linear = ON' ? 'set thrust_linear = OFF' : line,
+      line === 'set thrust_linear = 0' ? 'set thrust_linear = OFF' : line,
     );
     const backup = makeBackup(lines, '4.5', LOG_IDENTITY.identity);
     const result = buildChangePlan(
@@ -259,24 +281,17 @@ describe('stick-first plan flow', () => {
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    const delta = result.plan.deltas.find((d) => d.key === 'thrust_linear');
-    expect(delta?.oldValue).toBe('OFF');
-    expect(delta?.newValue).toBe('ON');
-    expect(delta?.newNumeric).toBeNull();
-    expect(delta?.reasonCode).toBe('PROFILE_WEIGHT_DECISION');
-    expect(delta?.riskLevel).toBe('low');
+    expect(result.plan.deltas.find((d) => d.key === 'thrust_linear')).toBeUndefined();
+    expect(result.plan.cliBlock).not.toContain('set thrust_linear');
     expect(
-      delta?.evidence.some((ref) => ref.kind === 'questionnaire' && ref.ref === 'throttle-nonlinearity:moderate'),
+      result.plan.diagnostics.some(
+        (d) => d.key === 'thrust_linear' && d.message.includes('not numeric'),
+      ),
     ).toBe(true);
-    expect(result.plan.cliBlock).toContain('set thrust_linear = ON');
-    expect(result.plan.rollbackCliBlock).toContain('set thrust_linear = OFF');
   });
 
   it('mild throttle nonlinearity stays review-only (weak evidence, no delta)', () => {
-    const lines = COMPLETE_45.map((line) =>
-      line === 'set thrust_linear = ON' ? 'set thrust_linear = OFF' : line,
-    );
-    const backup = makeBackup(lines, '4.5', LOG_IDENTITY.identity);
+    const backup = makeBackup(COMPLETE_45, '4.5', LOG_IDENTITY.identity);
     const result = buildChangePlan(
       stickFirstInput({
         backup,

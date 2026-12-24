@@ -297,6 +297,7 @@ export class FcClient {
     }
     const sha256 = await digestSha256Hex(text);
     this.sessionBackup = { text, sha256 };
+    this.lastApplyOk = false;
     return { text, sha256 };
   }
 
@@ -412,7 +413,13 @@ export class FcClient {
     await this.enterCli();
     await this.writeText('save\r\n');
     try {
-      await this.readUntilPrompt();
+      const output = await this.readUntilPrompt();
+      const error = cliErrorOf(output);
+      if (error !== null) {
+        this.lastApplyOk = false;
+        throw new FcClientError('PROTOCOL_ERROR', 'CLI rejected save', error);
+      }
+      this.lastApplyOk = false;
       return { rebooted: false };
     } catch (error) {
       // A reboot drops the port; that is the expected success path for save.

@@ -318,9 +318,9 @@ export function questionnaireRules(
 }
 
 /**
- * Throttle-linearity rule: the only questionnaire-driven delta in v0.1.
- * A boolean enable of thrust_linear is a discrete change with no numeric
- * cap; mild severity keeps it review-only.
+ * Throttle-linearity rule. Betaflight `thrust_linear` is numeric (`0` = off),
+ * not an ON/OFF toggle. v0.1 has no verified upper-limit clamp for it, so it
+ * emits a diagnostic-only review note and never proposes a token.
  */
 export function thrustLinearRule(
   backup: RawCliBackup,
@@ -344,6 +344,18 @@ export function thrustLinearRule(
     );
     return { proposals, diagnostics };
   }
+  const numeric = toNumericSetting(setting);
+  if (numeric === null) {
+    diagnostics.push(
+      diag(
+        'PROFILE_WEIGHT_DECISION',
+        'warning',
+        'thrust_linear',
+        `thrust_linear raw token "${setting.rawValue}" is not numeric; Betaflight expects a number (0 = off); review manually, no delta proposed`,
+      ),
+    );
+    return { proposals, diagnostics };
+  }
   if (answer.severity === 'mild') {
     diagnostics.push(
       diag(
@@ -355,28 +367,16 @@ export function thrustLinearRule(
     );
     return { proposals, diagnostics };
   }
-  if (!isCliOff(setting)) return { proposals, diagnostics };
-  proposals.push({
-    ruleId: 'sf-thrust-linear-enable',
-    safety: false,
-    key: 'thrust_linear',
-    kind: 'discrete',
-    category: null,
-    oldToken: setting.rawValue,
-    oldNumeric: null,
-    requestedNumeric: null,
-    requestedToken: 'ON',
-    exemptFromCap: false,
-    axis: null,
-    otherBoundOld: null,
-    reasonCode: 'PROFILE_WEIGHT_DECISION',
-    confidence: 0.6,
-    riskLevel: 'low',
-    evidence: [
-      { kind: 'questionnaire', ref: `throttle-nonlinearity:${answer.severity}` },
-      cliRef('thrust_linear'),
-    ],
-  });
+  diagnostics.push(
+    diag(
+      'PROFILE_WEIGHT_DECISION',
+      'warning',
+      'thrust_linear',
+      numeric.value === 0
+        ? 'thrust_linear = 0 (numeric off); v0.1 has no verified upper-limit clamp for a numeric change, review manually, no delta proposed'
+        : `thrust_linear = ${numeric.rawValue} is already numeric and non-zero; review manually, no delta proposed`,
+    ),
+  );
   return { proposals, diagnostics };
 }
 

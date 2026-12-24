@@ -3,9 +3,17 @@
  * version, and every non-verified same-session status block the plan gate
  * with an explicit reason. No browser APIs and no network calls.
  */
+import { readFile } from 'node:fs/promises';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { BlackboxLogHeader } from '@pilottune/bb-parser';
+import {
+  AutoDetectBlackboxParser,
+  type BlackboxLogHeader,
+  type BlackboxFrameBatch,
+  type BlackboxSessionSummary,
+  type ParseEvent,
+} from '@pilottune/bb-parser';
+import type { MechanicalHealthReport } from '@pilottune/dsp-engine';
 import { useSessionStore } from './session.js';
 
 const SUPPORTED_DIFF = [
@@ -125,5 +133,135 @@ describe('blocked-state transitions', () => {
       otherNotes: null,
     });
     expect(store.planGate.ok).toBe(true);
+  });
+});
+
+function health(status: MechanicalHealthReport['status']): MechanicalHealthReport {
+  return {
+    scope: 'full-loop',
+    status,
+    checks: [],
+    aggressiveTuningAllowed: status === 'pass',
+  };
+}
+
+async function readyFullLoopStore() {
+  const store = useSessionStore();
+  store.setMode('full-loop');
+  store.setProfile('5-inch-racing');
+  await store.loadBackupText(SUPPORTED_DIFF);
+  store.logHeader = fakeHeader('PT-SYN-A', '4.5');
+  store.health = health('pass');
+  return store;
+}
+
+describe('PR-24a evidence revision and stale plan guard', () => {
+  it('pass health -> new Hover segment -> fail health blocks the old plan as stale', async () => {
+    const store = await readyFullLoopStore();
+    store.buildPlanNow();
+    expect(store.activePlan).not.toBeNull();
+    expect(store.stalePlanBlocked).toBe(false);
+
+    // New maneuver evidence (a Hover label) changes the fingerprint.
+    store.addSegment('hover', 1, 2);
+    expect(store.plan).not.toBeNull();
+    expect(store.activePlan).toBeNull();
+    expect(store.stalePlanBlocked).toBe(true);
+
+    // Rebuild against the new evidence, then a health fail change stales it too.
+    store.buildPlanNow();
+    expect(store.activePlan).not.toBeNull();
+    store.health = health('fail');
+    expect(store.activePlan).toBeNull();
+    expect(store.stalePlanBlocked).toBe(true);
+  });
+
+  it('profile change during analysis is not rebuilt and stales the old plan', async () => {
+    const store = await readyFullLoopStore();
+    store.buildPlanNow();
+    expect(store.activePlan?.profile).toBe('5-inch-racing');
+
+    store.analysisBusy = true;
+    store.setProfile('5-inch-freestyle');
+    // Build is blocked while the analysis is running.
+    store.buildPlanNow();
+    expect(store.plan?.profile).toBe('5-inch-racing');
+    expect(store.activePlan).toBeNull();
+    expect(store.stalePlanBlocked).toBe(true);
+
+    store.analysisBusy = false;
+    store.buildPlanNow();
+    expect(store.activePlan?.profile).toBe('5-inch-freestyle');
+    expect(store.stalePlanBlocked).toBe(false);
+
+    store.setMode('stick-first');
+    expect(store.activePlan).toBeNull();
+    expect(store.stalePlanBlocked).toBe(true);
+  });
+});
+
+describe('PR-24a multi-session headers stay per session.index', () => {
+  it('switching sessions uses the selected header for display and same-session gate', async () => {
+    const bytes = await readFile(
+      new URL('../../../../fixtures/blackbox/bf-2026.12-binary-multi.bbl', import.meta.url),
+    );
+    const events: ParseEvent[] = [];
+    for await (const event of new AutoDetectBlackboxParser().parse(
+      (async function* () {
+        yield new Uint8Array(bytes);
+      })(),
+    )) {
+      events.push(event);
+    }
+    const batches = events
+      .filter((event) => event.type === 'batch')
+      .map((event) => (event.type === 'batch' ? (event.batch as BlackboxFrameBatch) : null))
+      .filter((batch): batch is BlackboxFrameBatch => batch !== null);
+    const summaryEvent = events.find((event) => event.type === 'summary');
+    if (summaryEvent?.type !== 'summary') throw new Error('expected summary');
+    const headerMap = new Map<number, BlackboxLogHeader>();
+    for (const event of events) {
+      if (event.type === 'header') {
+        headerMap.set(event.header.sessionIndex ?? headerMap.size, event.header);
+      }
+    }
+    expect(headerMap.get(0)?.identity.craftName).toBe('PT-BIN-26');
+    expect(headerMap.get(1)?.identity.craftName).toBe('PT-BIN-27');
+    expect(headerMap.get(1)?.identity.buildDate).toBe('2026-12-22T12:00:00Z');
+
+    const store = useSessionStore();
+    const multiDiff = [
+      '# diff all',
+      '# version',
+      '# Betaflight / PT-SIM (PT-SIM) 2026.12.0 Dec 21 2026 / 12:00:00 (a1b2c3d) API 14.10',
+      '# Craft name:PT-BIN-26',
+      '# build_date:2026-12-21T12:00:00Z',
+      '# git_hash:a1b2c3d',
+      'set craft_name = PT-BIN-26',
+      'set motor_poles = 14',
+      '',
+    ].join('\n');
+    store.setMode('full-loop');
+    store.setProfile('5-inch-racing');
+    await store.loadBackupText(multiDiff);
+    store.logHeaders = headerMap;
+    store.logBatches = batches;
+    store.logSessions = summaryEvent.summary.sessions as readonly BlackboxSessionSummary[];
+    store.logSummary = summaryEvent.summary;
+    store.selectedSessionIndex = 0;
+    store.parseState = 'done';
+    store.health = health('pass');
+    expect(store.logHeader?.identity.craftName).toBe('PT-BIN-26');
+    expect(store.sameSession?.status).toBe('verified');
+
+    store.selectSession(1);
+    expect(store.logHeader?.identity.craftName).toBe('PT-BIN-27');
+    expect(store.logHeader?.identity.buildDate).toBe('2026-12-22T12:00:00Z');
+    expect(store.sameSession?.status).toBe('mismatch');
+    expect(store.timeline).not.toBeNull();
+
+    store.selectSession(0);
+    expect(store.logHeader?.identity.craftName).toBe('PT-BIN-26');
+    expect(store.sameSession?.status).toBe('verified');
   });
 });

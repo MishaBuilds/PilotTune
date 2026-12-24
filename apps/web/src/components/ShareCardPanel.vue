@@ -46,13 +46,8 @@ const rates = computed<SharedRates | null>(() => {
 
 const health = computed<SharedHealth>(() => store.health?.status ?? 'none');
 
-const activePlan = computed(() => {
-  const plan = store.plan;
-  if (plan === null) return null;
-  if (plan.mode !== store.mode || plan.profile !== store.profile) return null;
-  if (!store.planGate.ok) return null;
-  return plan;
-});
+// One shared stale-check: mode/profile, gate, and evidence fingerprint.
+const activePlan = computed(() => store.activePlan);
 
 const config = computed<SharedConfigV1>(() => {
   if (appStore.shareConfig !== null) return appStore.shareConfig;

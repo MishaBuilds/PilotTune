@@ -198,6 +198,7 @@ export class TextBlackboxParser implements IBlackboxParser {
       }
 
       const header: BlackboxLogHeader = {
+        sessionIndex,
         version: gate.version,
         rawVersion: versionValue,
         identity: identityFromHeaders(block.headers),

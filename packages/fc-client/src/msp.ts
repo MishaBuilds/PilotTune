@@ -92,6 +92,8 @@ export class MspV1Parser {
       for (const byte of payload) checksum ^= byte;
       const received = this.buffer[total - 1]!;
       if (received !== checksum) {
+        // Drop the corrupted frame so the next chunk can resynchronize.
+        this.buffer = this.buffer.slice(total);
         throw new FcClientError(
           'PROTOCOL_ERROR',
           `MSP checksum mismatch for command ${command}`,

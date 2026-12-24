@@ -26,6 +26,8 @@ export interface ParseLogCallbacks {
 
 export interface ParseLogResult {
   readonly header: BlackboxLogHeader | null;
+  /** All session headers, keyed by `session.index`. */
+  readonly headers: ReadonlyMap<number, BlackboxLogHeader>;
   readonly batches: readonly BlackboxFrameBatch[];
   readonly summary: ParseSummary | null;
   readonly error: BlackboxParseDiagnostic | null;
@@ -91,6 +93,7 @@ export async function parseLogFile(
     );
     return {
       header: result.header,
+      headers: result.headers,
       batches: result.retainedBatches,
       summary: result.summary,
       error: result.error,

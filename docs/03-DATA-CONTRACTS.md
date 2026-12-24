@@ -284,6 +284,7 @@ export interface SameSessionCheck {
 
 ```ts
 export interface BlackboxLogHeader {
+  readonly sessionIndex?: number; // 0-based session index in file order
   readonly version: BetaflightVersion;
   readonly rawVersion: string;
   readonly identity: CraftIdentity;
@@ -371,6 +372,7 @@ export interface IBlackboxParser {
 - `columns[name].length === frameCount` for every column. `timeUs.length === frameCount`.
 - The parser never fills a missing column with zeros or synthetic values.
 - Raw version and raw headers are preserved. Successful parses end with `summary`; failed parses end with `error`.
+- A multi-session log emits one `header` event per session. Consumers keep headers keyed by `sessionIndex` (or `session.index`) and use the selected session's header for identity, display, and stream building.
 
 ### 4.1 Worker protocol
 

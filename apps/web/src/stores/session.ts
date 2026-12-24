@@ -164,11 +164,25 @@ export const useSessionStore = defineStore('session', () => {
   const parseState = ref<ParseState>('idle');
   const parseFrames = ref(0);
   const parseError = shallowRef<BlackboxParseDiagnostic | null>(null);
-  const logHeader = shallowRef<BlackboxLogHeader | null>(null);
+  const selectedSessionIndex = ref(0);
+  const logHeaders = shallowRef<ReadonlyMap<number, BlackboxLogHeader>>(new Map());
+  const logHeader = computed<BlackboxLogHeader | null>({
+    get: () => {
+      const direct = logHeaders.value.get(selectedSessionIndex.value);
+      if (direct !== undefined) return direct;
+      const firstIndex = logSessions.value[0]?.index ?? 0;
+      return logHeaders.value.get(firstIndex) ?? null;
+    },
+    set: (next) => {
+      const nextHeaders = new Map(logHeaders.value);
+      if (next === null) nextHeaders.delete(selectedSessionIndex.value);
+      else nextHeaders.set(selectedSessionIndex.value, next);
+      logHeaders.value = nextHeaders;
+    },
+  });
   const logSummary = shallowRef<ParseSummary | null>(null);
   const logBatches = shallowRef<readonly BlackboxFrameBatch[]>([]);
   const logSessions = shallowRef<readonly BlackboxSessionSummary[]>([]);
-  const selectedSessionIndex = ref(0);
   const streams = shallowRef<LogStreams | null>(null);
   const timeline = shallowRef<TimelineData | null>(null);
   /** Bounded Roll/Pitch/Yaw deflection summary for the MDI heatmap. */
@@ -245,6 +259,7 @@ export const useSessionStore = defineStore('session', () => {
 
   // ---------- plan / project ----------
   const plan = shallowRef<ChangePlan | null>(null);
+  const planEvidenceRevision = ref<string | null>(null);
   const planBlockers = shallowRef<readonly PlanBlocker[] | null>(null);
   const importError = ref<string | null>(null);
   const importedProject = shallowRef<PilotTuneProjectV1 | null>(null);
@@ -356,6 +371,38 @@ export const useSessionStore = defineStore('session', () => {
     return { ok: true, reason: null };
   });
 
+  /** Evidence snapshot a plan was built from; any change makes that plan stale. */
+  const evidenceRevision = computed(() =>
+    JSON.stringify({
+      mode: mode.value,
+      profile: profile.value,
+      backupSha256: backup.value?.sha256 ?? null,
+      backupVersion: backup.value?.version.raw ?? null,
+      segments: segments.value,
+      questionnaire: questionnaire.value,
+      capture: captureRecord.value,
+      captureInsufficient: captureInsufficient.value,
+      health: health.value,
+      cameraAngle: resolvedCameraAngle.value,
+    }),
+  );
+
+  const activePlan = computed<ChangePlan | null>(() => {
+    const candidate = plan.value;
+    if (candidate === null) return null;
+    if (candidate.mode !== mode.value || candidate.profile !== profile.value) return null;
+    if (!planGate.value.ok) return null;
+    if (
+      planEvidenceRevision.value === null ||
+      planEvidenceRevision.value !== evidenceRevision.value
+    ) {
+      return null;
+    }
+    return candidate;
+  });
+
+  const stalePlanBlocked = computed(() => plan.value !== null && activePlan.value === null);
+
   // ---------- actions ----------
   function setMode(next: TuneMode): void {
     mode.value = next;
@@ -381,6 +428,7 @@ export const useSessionStore = defineStore('session', () => {
         backupRejection.value = { gate: gated.gate };
       }
       plan.value = null;
+      planEvidenceRevision.value = null;
       planBlockers.value = null;
     } finally {
       backupBusy.value = false;
@@ -406,7 +454,7 @@ export const useSessionStore = defineStore('session', () => {
     parseState.value = 'parsing';
     parseFrames.value = 0;
     parseError.value = null;
-    logHeader.value = null;
+    logHeaders.value = new Map();
     logSummary.value = null;
     logBatches.value = [];
     logSessions.value = [];
@@ -424,6 +472,7 @@ export const useSessionStore = defineStore('session', () => {
     analysisDone.value = false;
     pendingPlanRebuild = false;
     plan.value = null;
+    planEvidenceRevision.value = null;
     planBlockers.value = null;
     resetDspWorker();
     const sha = await digestFileSha256Hex(file);
@@ -453,15 +502,20 @@ export const useSessionStore = defineStore('session', () => {
         parseState.value = 'error';
         return;
       }
-      logHeader.value = result.header;
+      const headerMap = new Map<number, BlackboxLogHeader>(result.headers);
+      if (headerMap.size === 0 && result.header !== null) {
+        headerMap.set(result.summary?.sessions[0]?.index ?? 0, result.header);
+      }
+      logHeaders.value = headerMap;
       logSummary.value = result.summary;
       logBatches.value = result.batches;
       logSessions.value = result.summary?.sessions ?? [];
       selectedSessionIndex.value = logSessions.value[0]?.index ?? 0;
-      if (result.header !== null) {
+      const selectedHeader = logHeader.value;
+      if (selectedHeader !== null) {
         const built = buildSessionStreams(
           result.batches,
-          result.header,
+          selectedHeader,
           selectedSession.value,
         );
         streams.value = built;
@@ -549,6 +603,7 @@ export const useSessionStore = defineStore('session', () => {
     metrics.value = null;
     analysisDone.value = false;
     plan.value = null;
+    planEvidenceRevision.value = null;
     planBlockers.value = null;
     resetDspWorker();
     pendingPlanRebuild = wasAnalyzed && hadPlan;
@@ -967,9 +1022,11 @@ export const useSessionStore = defineStore('session', () => {
 
   // ---------- plan ----------
   function buildPlanNow(): void {
+    if (analysisBusy.value) return;
     const backupValue = backup.value;
     if (backupValue === null) {
       plan.value = null;
+      planEvidenceRevision.value = null;
       planBlockers.value = [
         { code: 'BACKUP_MISSING', message: 'no gated diff all backup; no plan can be built' },
       ];
@@ -1011,9 +1068,11 @@ export const useSessionStore = defineStore('session', () => {
           });
     if (result.ok) {
       plan.value = result.plan;
+      planEvidenceRevision.value = evidenceRevision.value;
       planBlockers.value = null;
     } else {
       plan.value = null;
+      planEvidenceRevision.value = null;
       planBlockers.value = result.blockers;
     }
   }
@@ -1101,6 +1160,7 @@ export const useSessionStore = defineStore('session', () => {
     parseState,
     parseFrames,
     parseError,
+    logHeaders,
     logHeader,
     logSummary,
     logBatches,
@@ -1141,6 +1201,9 @@ export const useSessionStore = defineStore('session', () => {
     demoNotice,
     plan,
     planBlockers,
+    evidenceRevision,
+    activePlan,
+    stalePlanBlocked,
     sameSession,
     hardwareAudit,
     motorPolesAudit,

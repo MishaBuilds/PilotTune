@@ -592,6 +592,7 @@ export class BinaryBlackboxParser implements IBlackboxParser {
       resyncEpisodeOpen = false;
 
       const header: BlackboxLogHeader = {
+        sessionIndex,
         version: gate.version,
         rawVersion: versionValue,
         identity: identityFromBinaryHeaders(headers),

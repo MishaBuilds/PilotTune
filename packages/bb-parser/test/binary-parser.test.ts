@@ -157,6 +157,18 @@ describe('ADR-007 binary decoder: committed spec-accurate fixtures', () => {
     const events = await collectEvents(new BinaryBlackboxParser().parse(chunksOf(bytes, 1 << 16)));
     const headers = events.filter((event) => event.type === 'header');
     expect(headers).toHaveLength(2);
+    if (headers[0]?.type !== 'header' || headers[1]?.type !== 'header') {
+      throw new Error('expected two header events');
+    }
+    expect(headers.map((event) => event.header.sessionIndex)).toEqual([0, 1]);
+    expect(headers.map((event) => event.header.identity.craftName)).toEqual([
+      'PT-BIN-26',
+      'PT-BIN-27',
+    ]);
+    expect(headers.map((event) => event.header.identity.buildDate)).toEqual([
+      '2026-12-21T12:00:00Z',
+      '2026-12-22T12:00:00Z',
+    ]);
     const summary = events[events.length - 1];
     if (summary?.type !== 'summary') throw new Error('expected summary');
     expect(summary.summary.totalFrames).toBe(1200 + 900);

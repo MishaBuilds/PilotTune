@@ -214,6 +214,8 @@ export interface ParserWorkerDriverOptions {
 
 export interface ParserWorkerRunResult {
   readonly header: BlackboxLogHeader | null;
+  /** All session headers, keyed by `session.index` (multi-session safe). */
+  readonly headers: ReadonlyMap<number, BlackboxLogHeader>;
   readonly retainedBatches: readonly BlackboxFrameBatch[];
   readonly summary: ParseSummary | null;
   readonly error: BlackboxParseDiagnostic | null;
@@ -249,6 +251,7 @@ export class ParserWorkerDriver {
    */
   async run(input: AsyncIterable<Uint8Array>): Promise<ParserWorkerRunResult> {
     let header: BlackboxLogHeader | null = null;
+    const headers = new Map<number, BlackboxLogHeader>();
     const retained: BlackboxFrameBatch[] = [];
     let summary: ParseSummary | null = null;
     let error: BlackboxParseDiagnostic | null = null;
@@ -305,9 +308,12 @@ export class ParserWorkerDriver {
         case 'event': {
           const event = message.event;
           switch (event.type) {
-            case 'header':
-              header = event.header;
+            case 'header': {
+              if (header === null) header = event.header;
+              const index = event.header.sessionIndex ?? headers.size;
+              headers.set(index, event.header);
               break;
+            }
             case 'batch':
               if (retained.length < this.maxRetainedBatches) {
                 retained.push(event.batch);
@@ -376,6 +382,7 @@ export class ParserWorkerDriver {
     this.port.onmessage = null;
     return {
       header,
+      headers,
       retainedBatches: retained,
       summary,
       error,
