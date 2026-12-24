@@ -87,6 +87,7 @@ export type { VarIntResult } from './binary-format.js';
 
 export {
   createParserWorkerHandler,
+  DEFAULT_MAX_RETAINED_BATCH_BYTES,
   MAX_UNACKED_CHUNKS,
   ParserWorkerDriver,
 } from './worker.js';

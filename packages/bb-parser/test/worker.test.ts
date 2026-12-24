@@ -18,7 +18,11 @@ interface Wiring {
  * Wire a driver and a worker handler through a fake port pair. Records
  * main->worker posts (with transfer lists) and every worker response.
  */
-function setup(maxRetainedBatches: number, signal?: AbortSignal): Wiring {
+function setup(
+  maxRetainedBatches: number,
+  signal?: AbortSignal,
+  maxRetainedBatchBytes?: number,
+): Wiring {
   const { main, worker } = createFakePortPair();
   const mainPosts: Array<{ message: unknown; transfer: ArrayBuffer[] }> = [];
   const workerResponses: ParserWorkerResponse[] = [];
@@ -39,6 +43,7 @@ function setup(maxRetainedBatches: number, signal?: AbortSignal): Wiring {
   const driver = new ParserWorkerDriver(driverPort, {
     maxRetainedBatches,
     ...(signal === undefined ? {} : { signal }),
+    ...(maxRetainedBatchBytes === undefined ? {} : { maxRetainedBatchBytes }),
   });
   return { driver, mainPosts, workerResponses };
 }
@@ -65,8 +70,20 @@ describe('docs/03 §4.1 worker protocol: end-to-end through a fake port pair', (
     const result = await wiring.driver.run(asChunks(buildLog(1500), 512));
     expect(result.retainedBatches).toHaveLength(1);
     expect(result.retainedBatches[0]?.frameCount).toBe(1000);
+    expect(result.droppedBatches).toBe(1);
+    expect(result.retentionTruncated).toBe(true);
     // The full summary is still exact: nothing was lost, only not retained.
     expect(result.summary?.totalFrames).toBe(1500);
+  });
+
+  it('bounds retained decoded bytes independently of the batch count', async () => {
+    const wiring = setup(100, undefined, 250_000);
+    const result = await wiring.driver.run(asChunks(buildLog(2500), 512));
+    expect(result.retainedBatches).toHaveLength(2);
+    expect(result.retainedBytes).toBeLessThanOrEqual(250_000);
+    expect(result.droppedBatches).toBe(1);
+    expect(result.retentionTruncated).toBe(true);
+    expect(result.summary?.totalFrames).toBe(2500);
   });
 
   it('collects multi-session headers keyed by session index', async () => {

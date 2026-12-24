@@ -45,6 +45,12 @@ function lazyPanel(loader: () => Promise<{ default: Component }>): Component {
     loadingComponent: AsyncPanelLoading,
     errorComponent: AsyncPanelError,
     delay: 0,
+    // A deploy can replace hashed chunks between page loads: retry once, then
+    // show the reload state instead of failing silently forever.
+    onError(_error, retry, fail, attempts) {
+      if (attempts <= 1) retry();
+      else fail();
+    },
   });
 }
 
@@ -741,6 +747,9 @@ function sendShareToDna(): void {
 
           <p v-if="store.analysisBusy" class="alert alert-caution" role="status">
             {{ t('tune.analysisRunning') }}
+          </p>
+          <p v-if="store.analysisError !== null" class="alert alert-error" role="alert">
+            {{ t('tune.analysisFailed', { message: store.analysisError }) }}
           </p>
 
           <div class="stat-grid">

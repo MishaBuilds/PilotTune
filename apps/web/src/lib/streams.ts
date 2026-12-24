@@ -101,38 +101,87 @@ export function synthFamilyScaleSource(
   return rawHeaders['Log format'] === SYNTH_LOG_FORMAT ? 'verified-adapter' : 'unavailable';
 }
 
-// ---------- batch concatenation ----------
+// ---------- batch-to-typed-array readers ----------
 
-function concatColumns(
+function hasColumn(batches: readonly BlackboxFrameBatch[], name: string): boolean {
+  return batches.some((batch) => batch.columns[name] !== undefined);
+}
+
+function combineFloat32Column(
   batches: readonly BlackboxFrameBatch[],
+  name: string,
   totalFrames: number,
-): Map<string, Float64Array> {
-  const columns = new Map<string, Float64Array>();
+): Float32Array | null {
+  if (!hasColumn(batches, name)) return null;
+  const out = new Float32Array(totalFrames);
   let offset = 0;
   for (const batch of batches) {
-    for (const [name, values] of Object.entries(batch.columns)) {
-      let target = columns.get(name);
-      if (target === undefined) {
-        target = new Float64Array(totalFrames);
-        columns.set(name, target);
-      }
-      // A session view is a contiguous slice, so pack by running offset
-      // instead of the global batch start index.
-      target.set(values, offset);
+    const values = batch.columns[name];
+    if (values !== undefined) out.set(values, offset);
+    offset += batch.frameCount;
+  }
+  return out;
+}
+
+function fillTimeSeconds(
+  batches: readonly BlackboxFrameBatch[],
+  totalFrames: number,
+): Float64Array {
+  const timeS = new Float64Array(totalFrames);
+  let offset = 0;
+  for (const batch of batches) {
+    for (let i = 0; i < batch.frameCount; i++) {
+      timeS[offset + i] = (batch.timeUs[i] ?? 0) / 1e6;
     }
     offset += batch.frameCount;
   }
-  return columns;
+  return timeS;
 }
 
-function concatTimeUs(batches: readonly BlackboxFrameBatch[], totalFrames: number): Float64Array {
-  const timeUs = new Float64Array(totalFrames);
+function interleaveGyro(
+  batches: readonly BlackboxFrameBatch[],
+  totalFrames: number,
+): Float32Array | null {
+  const names = ['gyroADC[0]', 'gyroADC[1]', 'gyroADC[2]'] as const;
+  if (!names.every((name) => hasColumn(batches, name))) return null;
+  const gyroDps = new Float32Array(totalFrames * 3);
   let offset = 0;
   for (const batch of batches) {
-    timeUs.set(batch.timeUs, offset);
+    const roll = batch.columns[names[0]];
+    const pitch = batch.columns[names[1]];
+    const yaw = batch.columns[names[2]];
+    for (let i = 0; i < batch.frameCount; i++) {
+      const index = offset + i;
+      gyroDps[3 * index] = roll?.[i] ?? 0;
+      gyroDps[3 * index + 1] = pitch?.[i] ?? 0;
+      gyroDps[3 * index + 2] = yaw?.[i] ?? 0;
+    }
     offset += batch.frameCount;
   }
-  return timeUs;
+  return gyroDps;
+}
+
+function normalizedMotorColumn(
+  batches: readonly BlackboxFrameBatch[],
+  name: string,
+  totalFrames: number,
+  min: number,
+  max: number,
+): Float32Array | null {
+  if (!hasColumn(batches, name)) return null;
+  const out = new Float32Array(totalFrames);
+  const span = max - min;
+  let offset = 0;
+  for (const batch of batches) {
+    const values = batch.columns[name];
+    if (values !== undefined) {
+      for (let i = 0; i < batch.frameCount; i++) {
+        out[offset + i] = ((values[i] ?? 0) - min) / span;
+      }
+    }
+    offset += batch.frameCount;
+  }
+  return out;
 }
 
 /** Batches belonging to one session; null keeps every batch. */
@@ -188,62 +237,52 @@ export function buildLogStreams(
   header: BlackboxLogHeader,
 ): LogStreams {
   const totalFrames = batches.reduce((sum, batch) => sum + batch.frameCount, 0);
-  const timeUs = concatTimeUs(batches, totalFrames);
-  const timeS = new Float64Array(totalFrames);
-  for (let i = 0; i < totalFrames; i++) timeS[i] = (timeUs[i] ?? 0) / 1e6;
-  const columns = concatColumns(batches, totalFrames);
+
+  // Build each needed stream directly from the selected session's batches.
+  // No full-log intermediate column map and no redundant Array.from copies.
+  const timeS = fillTimeSeconds(batches, totalFrames);
 
   const scale = resolveRcCommandScale(header.rawHeaders);
-  const column = (name: string): Float64Array | null => columns.get(name) ?? null;
 
-  const rcRoll = column('rcCommand[0]');
-  const rcPitch = column('rcCommand[1]');
-  const rcYaw = column('rcCommand[2]');
-  const rcThrottle = column('rcCommand[3]');
+  const rcRoll = combineFloat32Column(batches, 'rcCommand[0]', totalFrames);
+  const rcPitch = combineFloat32Column(batches, 'rcCommand[1]', totalFrames);
+  const rcYaw = combineFloat32Column(batches, 'rcCommand[2]', totalFrames);
+  const rcThrottle = combineFloat32Column(batches, 'rcCommand[3]', totalFrames);
   let rc: BlackboxRcCommandStream | null = null;
   if (rcRoll !== null && rcPitch !== null && rcYaw !== null && rcThrottle !== null) {
     rc = buildBlackboxRcCommandStream({
-      // The builder's input contract is plain arrays; the copy also decouples
-      // the rc stream buffers from the shared setpoint/gyro timeS buffer.
-      timeS: Array.from(timeS),
-      rcRoll: Array.from(rcRoll),
-      rcPitch: Array.from(rcPitch),
-      rcYaw: Array.from(rcYaw),
-      rcThrottle: Array.from(rcThrottle),
+      // Keep rc.timeS decoupled from the shared setpoint/gyro time buffer.
+      timeS: timeS.slice(),
+      rcRoll,
+      rcPitch,
+      rcYaw,
+      rcThrottle,
       scale,
     });
   }
 
-  const spRoll = column('setpoint[0]');
-  const spPitch = column('setpoint[1]');
-  const spYaw = column('setpoint[2]');
+  const spRoll = combineFloat32Column(batches, 'setpoint[0]', totalFrames);
+  const spPitch = combineFloat32Column(batches, 'setpoint[1]', totalFrames);
+  const spYaw = combineFloat32Column(batches, 'setpoint[2]', totalFrames);
   let setpoint: SetpointStream | null = null;
   if (spRoll !== null && spPitch !== null && spYaw !== null) {
     setpoint = {
       kind: 'setpoint',
       timeS,
-      rollDps: Float32Array.from(spRoll),
-      pitchDps: Float32Array.from(spPitch),
-      yawDps: Float32Array.from(spYaw),
+      rollDps: spRoll,
+      pitchDps: spPitch,
+      yawDps: spYaw,
       frame: 'body',
       stage: 'post-rates-post-rc-smoothing',
       timebase: timebaseOf(timeS, null),
     };
   }
 
-  const gRoll = column('gyroADC[0]');
-  const gPitch = column('gyroADC[1]');
-  const gYaw = column('gyroADC[2]');
+  // Interleaved layout (docs/03 section 5): length 3N, sample i axes at
+  // 3i, 3i+1, 3i+2. Unfiltered gyro is null when absent from the log.
+  const gyroDps = interleaveGyro(batches, totalFrames);
   let gyro: GyroStreamInput | null = null;
-  if (gRoll !== null && gPitch !== null && gYaw !== null) {
-    // Interleaved layout (docs/03 section 5): length 3N, sample i axes at
-    // 3i, 3i+1, 3i+2. Unfiltered gyro is null when absent from the log.
-    const gyroDps = new Float32Array(totalFrames * 3);
-    for (let i = 0; i < totalFrames; i++) {
-      gyroDps[3 * i] = gRoll[i] ?? 0;
-      gyroDps[3 * i + 1] = gPitch[i] ?? 0;
-      gyroDps[3 * i + 2] = gYaw[i] ?? 0;
-    }
+  if (gyroDps !== null) {
     gyro = {
       kind: 'gyro',
       timeS,
@@ -256,35 +295,29 @@ export function buildLogStreams(
 
   const motorScale = resolveMotorScale(header.rawHeaders);
   let motors: MotorStreamInput | null = null;
-  const motorColumns: Float64Array[] = [];
-  for (let m = 0; m < 4; m++) {
-    const values = column(`motor[${m}]`);
-    if (values === null) {
-      motorColumns.length = 0;
-      break;
-    }
-    motorColumns.push(values);
-  }
-  if (motorScale !== null && motorColumns.length === 4) {
-    motors = {
-      kind: 'motor',
-      timeS,
-      motors: motorColumns.map((values) => {
-        const out = new Float32Array(values.length);
-        for (let i = 0; i < values.length; i++) {
-          out[i] = ((values[i] ?? 0) - motorScale.min) / (motorScale.max - motorScale.min);
-        }
-        return out;
-      }),
-    };
+  if (
+    motorScale !== null &&
+    [0, 1, 2, 3].every((m) => hasColumn(batches, `motor[${m}]`))
+  ) {
+    const normalized: Float32Array[] = [0, 1, 2, 3].map(
+      (m) =>
+        normalizedMotorColumn(
+          batches,
+          `motor[${m}]`,
+          totalFrames,
+          motorScale.min,
+          motorScale.max,
+        )!,
+    );
+    motors = { kind: 'motor', timeS, motors: normalized };
   }
 
   let throttle: ThrottleColumn | null = null;
-  if (scale !== null && rc !== null && rcThrottle !== null) {
+  if (scale !== null && rc !== null) {
     const normalized = new Float32Array(totalFrames);
+    const span = scale.throttleMax - scale.throttleMin;
     for (let i = 0; i < totalFrames; i++) {
-      normalized[i] =
-        ((rcThrottle[i] ?? 0) - scale.throttleMin) / (scale.throttleMax - scale.throttleMin);
+      normalized[i] = ((rc.rcThrottle[i] ?? 0) - scale.throttleMin) / span;
     }
     throttle = { timeS, throttle: normalized };
   }
@@ -292,25 +325,31 @@ export function buildLogStreams(
   // Raw power columns: exact first-known name, no unit guessing beyond the
   // documented Betaflight centivolt/centiamp interface values.
   let vbat: VbatColumn | null = null;
-  const vbatLatest = column('vbatLatest');
-  const vbatPlain = vbatLatest === null ? column('vbat') : null;
-  if (vbatLatest !== null) {
-    vbat = { timeS, raw: Float32Array.from(vbatLatest), source: 'vbatLatest' };
-  } else if (vbatPlain !== null) {
-    vbat = { timeS, raw: Float32Array.from(vbatPlain), source: 'vbat' };
+  const vbatLatestRaw = combineFloat32Column(batches, 'vbatLatest', totalFrames);
+  const vbatPlainRaw =
+    vbatLatestRaw === null ? combineFloat32Column(batches, 'vbat', totalFrames) : null;
+  if (vbatLatestRaw !== null) {
+    vbat = { timeS, raw: vbatLatestRaw, source: 'vbatLatest' };
+  } else if (vbatPlainRaw !== null) {
+    vbat = { timeS, raw: vbatPlainRaw, source: 'vbat' };
   }
 
   let current: CurrentColumn | null = null;
-  const amperageLatest = column('amperageLatest');
-  const currentPlain = amperageLatest === null ? column('current') : null;
-  const amperagePlain =
-    amperageLatest === null && currentPlain === null ? column('amperage') : null;
-  if (amperageLatest !== null) {
-    current = { timeS, raw: Float32Array.from(amperageLatest), source: 'amperageLatest' };
-  } else if (currentPlain !== null) {
-    current = { timeS, raw: Float32Array.from(currentPlain), source: 'current' };
-  } else if (amperagePlain !== null) {
-    current = { timeS, raw: Float32Array.from(amperagePlain), source: 'amperage' };
+  const amperageLatestRaw = combineFloat32Column(batches, 'amperageLatest', totalFrames);
+  const currentPlainRaw =
+    amperageLatestRaw === null
+      ? combineFloat32Column(batches, 'current', totalFrames)
+      : null;
+  const amperagePlainRaw =
+    amperageLatestRaw === null && currentPlainRaw === null
+      ? combineFloat32Column(batches, 'amperage', totalFrames)
+      : null;
+  if (amperageLatestRaw !== null) {
+    current = { timeS, raw: amperageLatestRaw, source: 'amperageLatest' };
+  } else if (currentPlainRaw !== null) {
+    current = { timeS, raw: currentPlainRaw, source: 'current' };
+  } else if (amperagePlainRaw !== null) {
+    current = { timeS, raw: amperagePlainRaw, source: 'amperage' };
   }
 
   if (rc === null) {

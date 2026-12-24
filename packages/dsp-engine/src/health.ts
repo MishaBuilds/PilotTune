@@ -482,6 +482,20 @@ function vibration(input: CheckInput): MechanicalCheck {
       'No GyroStream available to evaluate vibration.',
     );
   }
+  const scaleVerified =
+    gyro.fullScaleDps !== null &&
+    Number.isFinite(gyro.fullScaleDps) &&
+    gyro.fullScaleDps > 0 &&
+    gyro.scaleSource !== 'unavailable';
+  if (!scaleVerified) {
+    return check(
+      'VIBRATION',
+      'insufficient-data',
+      null,
+      thresholdText,
+      'Gyro full scale is missing or unverified (V-8); vibration deg/s cannot be evaluated.',
+    );
+  }
   const useUnfiltered = gyro.unfilteredGyroDps !== null;
   const result = computeGyroSpectrum(
     gyro,

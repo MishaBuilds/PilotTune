@@ -116,6 +116,7 @@ export const en = {
   'tune.kpiPilotSub': 'Mid-range stick distribution',
   'tune.noData': 'not available yet',
   'tune.analysisRunning': 'Analysis running in Worker…',
+  'tune.analysisFailed': 'Analysis failed in the DSP worker: {message}. Re-import the log and try again.',
   'tune.stickOnlySegments':
     'Segments belong to a Blackbox log. Stick-First uses the whole capture for metrics.',
   'tune.fftUnavailable':
@@ -578,6 +579,8 @@ export const en = {
   'log.duration': 'Duration',
   'log.parseIssues': 'Parse issues',
   'log.fileSha': 'File SHA-256',
+  'log.retentionLimited':
+    'This log is too large to keep all decoded frames safely in memory. Parsing summaries are shown, but analysis is disabled for this file; split the log or use a smaller flight extract.',
   'log.flightInside': 'Flight inside this file ({count} sessions)',
   'log.selectFlightAria': 'Select flight inside this log',
   'log.recompute': 'Recompute analysis',

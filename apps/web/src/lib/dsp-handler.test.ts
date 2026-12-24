@@ -13,7 +13,11 @@ import type { FlightSegment, GyroStreamInput } from '@pilottune/dsp-engine';
 import { buildBlackboxRcCommandStream } from '@pilottune/stick-capture';
 import { describe, expect, it, vi } from 'vitest';
 import { createDspWorkerHandler } from './dsp-handler.js';
-import type { DspRunRequest, DspWorkerResponse } from './dsp-protocol.js';
+import type {
+  DspRunRequest,
+  DspWorkerResponse,
+  DspWorkerResultResponse,
+} from './dsp-protocol.js';
 import { createFakePortPair } from '../test-helpers/fake-port.js';
 
 const LOG_TEXT = [
@@ -117,6 +121,14 @@ describe('parser worker handler over a fake port', () => {
   });
 });
 
+function resultAt(responses: readonly DspWorkerResponse[], index: number): DspWorkerResultResponse {
+  const response = responses[index];
+  if (response === undefined || response.type !== 'result') {
+    throw new Error(`expected result response at ${index}`);
+  }
+  return response;
+}
+
 describe('dsp worker handler over a fake port', () => {
   function synthRun(segments: readonly FlightSegment[]): DspRunRequest {
     // 4 s at 2 kHz: long enough for 1024-sample FFT windows inside segments.
@@ -203,7 +215,7 @@ describe('dsp worker handler over a fake port', () => {
     ];
     handler.handleMessage(synthRun(segments));
     expect(responses).toHaveLength(1);
-    const result = responses[0]!;
+    const result = resultAt(responses, 0);
     expect(result.emptyReason).toBeNull();
     expect(result.reports.map((report) => report.group)).toEqual([
       'all',
@@ -235,11 +247,11 @@ describe('dsp worker handler over a fake port', () => {
       motorPoles: synthRun([]).motorPoles,
       powerCli: synthRun([]).powerCli,
     });
-    expect(responses[0]?.emptyReason).toBe('NO_STREAMS');
-    expect(responses[0]?.reports).toHaveLength(0);
+    expect(resultAt(responses, 0).emptyReason).toBe('NO_STREAMS');
+    expect(resultAt(responses, 0).reports).toHaveLength(0);
 
     handler.handleMessage(synthRun([]));
-    expect(responses[1]?.emptyReason).toBeNull();
+    expect(resultAt(responses, 1).emptyReason).toBeNull();
     // Recompute with a confirmed segment reuses the stored streams.
     handler.handleMessage({
       type: 'recompute',
@@ -258,7 +270,22 @@ describe('dsp worker handler over a fake port', () => {
       motorPoles: synthRun([]).motorPoles,
       powerCli: synthRun([]).powerCli,
     });
-    const splitS = responses[2]?.reports.find((report) => report.group === 'split-s');
+    const splitS = resultAt(responses, 2).reports.find((report) => report.group === 'split-s');
     expect(splitS?.quality.status).not.toBe('disabled');
+  });
+
+  it('returns an error response instead of throwing when analysis fails', () => {
+    const responses: DspWorkerResponse[] = [];
+    const handler = createDspWorkerHandler((message) => responses.push(message));
+    const broken = synthRun([]);
+    handler.handleMessage({
+      ...broken,
+      motorPoles: null as unknown as DspRunRequest['motorPoles'],
+    });
+    expect(responses).toHaveLength(1);
+    expect(responses[0]?.type).toBe('error');
+    if (responses[0]?.type === 'error') {
+      expect(responses[0].message.length).toBeGreaterThan(0);
+    }
   });
 });

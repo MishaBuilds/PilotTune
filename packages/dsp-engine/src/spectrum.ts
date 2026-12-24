@@ -246,7 +246,10 @@ export function computeGyroSpectrum(
   if (runInfos.length === 0) {
     return { kind: 'disabled', reasons: ['INSUFFICIENT_ACTIVE_SAMPLES'] };
   }
-  const fsU = Math.min(...runInfos.map((r) => r.fs));
+  let fsU = Number.POSITIVE_INFINITY;
+  for (const runInfo of runInfos) {
+    if (runInfo.fs < fsU) fsU = runInfo.fs;
+  }
   const nFft = fftWindowSize(fsU);
 
   // Step 1 (resampling per docs/04 section 5 step 1 and section 6 step 1).

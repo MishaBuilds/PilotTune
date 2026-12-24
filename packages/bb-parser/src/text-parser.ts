@@ -49,6 +49,10 @@ import {
 const BATCH_FRAME_COUNT = 1000;
 /** Issue list cap so a pathological stream cannot grow the summary without bound. */
 const MAX_RECORDED_ISSUES = 1000;
+/** Bound pathological header / no-newline inputs (same limits as binary parser). */
+const MAX_HEADER_LINE_BYTES = 4096;
+const MAX_HEADER_LINES = 512;
+const MAX_PENDING_LINE_BYTES = 64 * 1024;
 
 type ParserState = 'header' | 'frames';
 
@@ -270,6 +274,14 @@ export class TextBlackboxParser implements IBlackboxParser {
       lineNumber++;
       const lead = lineRaw.charCodeAt(0);
       if (lead === 72 /* 'H' */) {
+        if (lineRaw.length > MAX_HEADER_LINE_BYTES) {
+          terminal = diag(
+            'MALFORMED_HEADER',
+            `header line ${lineNumber} exceeds ${MAX_HEADER_LINE_BYTES} bytes`,
+            null,
+          );
+          return;
+        }
         if (state === 'frames') {
           // Any H line after frames starts a new session's header block.
           flushBatch();
@@ -277,6 +289,14 @@ export class TextBlackboxParser implements IBlackboxParser {
           block = { headers: {}, headerLineCount: 0 };
           state = 'header';
           inFrames = false;
+        }
+        if (block.headerLineCount >= MAX_HEADER_LINES) {
+          terminal = diag(
+            'MALFORMED_HEADER',
+            `header block ${sessionIndex + 1} exceeds ${MAX_HEADER_LINES} lines`,
+            null,
+          );
+          return;
         }
         const colon = lineRaw.indexOf(':', 1);
         if (colon === -1) {
@@ -331,7 +351,18 @@ export class TextBlackboxParser implements IBlackboxParser {
         aborted = true;
         break;
       }
-      pending += decoder.decode(chunk, { stream: true });
+      const decoded = decoder.decode(chunk, { stream: true });
+      if (decoded !== '') {
+        if (pending.length + decoded.length > MAX_PENDING_LINE_BYTES && !decoded.includes('\n')) {
+          terminal = diag(
+            'MALFORMED_HEADER',
+            `line exceeds ${MAX_PENDING_LINE_BYTES} bytes without a newline`,
+            null,
+          );
+          break;
+        }
+        pending += decoded;
+      }
       const newline = pending.lastIndexOf('\n');
       if (newline !== -1) {
         const complete = pending.slice(0, newline + 1);
@@ -347,6 +378,14 @@ export class TextBlackboxParser implements IBlackboxParser {
           }
         }
         if (terminal !== null) break;
+        if (pending.length > MAX_PENDING_LINE_BYTES) {
+          terminal = diag(
+            'MALFORMED_HEADER',
+            `line exceeds ${MAX_PENDING_LINE_BYTES} bytes without a newline`,
+            null,
+          );
+          break;
+        }
       }
       if (emit.length > 0) {
         const out = emit.splice(0);
@@ -356,6 +395,13 @@ export class TextBlackboxParser implements IBlackboxParser {
 
     const decodedTail = decoder.decode();
     if (decodedTail !== '') pending += decodedTail;
+    if (pending.length > MAX_PENDING_LINE_BYTES && terminal === null && !aborted) {
+      terminal = diag(
+        'MALFORMED_HEADER',
+        `line exceeds ${MAX_PENDING_LINE_BYTES} bytes without a newline`,
+        null,
+      );
+    }
 
     if (terminal !== null) {
       // Yield events accumulated before the terminal error (for example the

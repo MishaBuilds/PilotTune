@@ -77,13 +77,21 @@ export function buildRawStickStream(
 }
 
 export interface BlackboxRcCommandData {
-  readonly timeS: readonly number[];
-  readonly rcRoll: readonly number[];
-  readonly rcPitch: readonly number[];
-  readonly rcYaw: readonly number[];
-  readonly rcThrottle: readonly number[];
+  readonly timeS: ArrayLike<number>;
+  readonly rcRoll: ArrayLike<number>;
+  readonly rcPitch: ArrayLike<number>;
+  readonly rcYaw: ArrayLike<number>;
+  readonly rcThrottle: ArrayLike<number>;
   /** Missing or unverified raw-to-normalized scale; never guessed ([VERIFY] V-8). */
   readonly scale: RcCommandScale | null;
+}
+
+function reuseOrFromFloat64(values: ArrayLike<number>): Float64Array {
+  return values instanceof Float64Array ? values : Float64Array.from(values);
+}
+
+function reuseOrFromFloat32(values: ArrayLike<number>): Float32Array {
+  return values instanceof Float32Array ? values : Float32Array.from(values);
 }
 
 /**
@@ -97,11 +105,12 @@ export function buildBlackboxRcCommandStream(data: BlackboxRcCommandData): Black
   const rx: RxUpdateDetection = detectRxUpdates(data);
   return {
     kind: 'blackbox-rc-command',
-    timeS: Float64Array.from(data.timeS),
-    rcRoll: Float32Array.from(data.rcRoll),
-    rcPitch: Float32Array.from(data.rcPitch),
-    rcYaw: Float32Array.from(data.rcYaw),
-    rcThrottle: Float32Array.from(data.rcThrottle),
+    timeS: reuseOrFromFloat64(data.timeS),
+    // Reuse already-typed arrays to avoid a redundant full-column copy.
+    rcRoll: reuseOrFromFloat32(data.rcRoll),
+    rcPitch: reuseOrFromFloat32(data.rcPitch),
+    rcYaw: reuseOrFromFloat32(data.rcYaw),
+    rcThrottle: reuseOrFromFloat32(data.rcThrottle),
     stage: { rollPitchYaw: 'pre-rates-pre-mixer', throttle: 'post-throttle-curve' },
     scale: data.scale,
     rx,

@@ -5,7 +5,8 @@
  */
 import { readFile } from 'node:fs/promises';
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import {
   AutoDetectBlackboxParser,
   type BlackboxLogHeader,
@@ -263,5 +264,35 @@ describe('PR-24a multi-session headers stay per session.index', () => {
     store.selectSession(0);
     expect(store.logHeader?.identity.craftName).toBe('PT-BIN-26');
     expect(store.sameSession?.status).toBe('verified');
+  });
+});
+
+describe('PR-24b capture cleanup on stop, mode change, and unmount', () => {
+  it('stopCapture cancels the rAF loop and mode change stops an active capture', async () => {
+    const raf: { callback: FrameRequestCallback | null } = { callback: null };
+    const cancel = vi.fn();
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      raf.callback = callback;
+      return 7;
+    });
+    vi.stubGlobal('cancelAnimationFrame', cancel);
+    vi.stubGlobal('navigator', {
+      getGamepads: () => [{ axes: [0, 0, 0, -1] }],
+    });
+    const store = useSessionStore();
+    await store.startCapture('gamepad');
+    expect(store.capturing).toBe(true);
+    raf.callback?.(0);
+    store.stopCapture();
+    expect(cancel).toHaveBeenCalledWith(7);
+    expect(store.capturing).toBe(false);
+    expect(store.captureRecord?.sampleCount).toBeGreaterThanOrEqual(1);
+
+    await store.startCapture('gamepad');
+    expect(store.capturing).toBe(true);
+    store.setMode('stick-first');
+    await nextTick();
+    expect(store.capturing).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

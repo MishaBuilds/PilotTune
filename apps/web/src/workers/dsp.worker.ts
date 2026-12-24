@@ -18,5 +18,12 @@ const handler = createDspWorkerHandler((message) => {
 });
 
 ctx.onmessage = (event: MessageEvent) => {
-  handler.handleMessage(event.data as DspWorkerRequest);
+  try {
+    handler.handleMessage(event.data as DspWorkerRequest);
+  } catch (error) {
+    ctx.postMessage({
+      type: 'error',
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
 };

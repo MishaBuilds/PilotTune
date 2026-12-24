@@ -164,6 +164,7 @@ export const useSessionStore = defineStore('session', () => {
   const parseState = ref<ParseState>('idle');
   const parseFrames = ref(0);
   const parseError = shallowRef<BlackboxParseDiagnostic | null>(null);
+  const logRetentionLimited = ref(false);
   const selectedSessionIndex = ref(0);
   const logHeaders = shallowRef<ReadonlyMap<number, BlackboxLogHeader>>(new Map());
   const logHeader = computed<BlackboxLogHeader | null>({
@@ -196,6 +197,7 @@ export const useSessionStore = defineStore('session', () => {
   // ---------- analysis ----------
   const analysisBusy = ref(false);
   const analysisDone = ref(false);
+  const analysisError = ref<string | null>(null);
   const dspReports = shallowRef<readonly DspReport[]>([]);
   const health = shallowRef<MechanicalHealthReport | null>(null);
   const metrics = shallowRef<PilotMetrics | null>(null);
@@ -217,6 +219,11 @@ export const useSessionStore = defineStore('session', () => {
   // feeds the Mechanical Health Check inside the DSP worker.
   watch(profile, () => {
     if (streamsInWorker) runAnalysis();
+  });
+
+  // Switching workflow must never leave a capture rAF/WebHID stream alive.
+  watch(mode, () => {
+    stopCapture();
   });
 
   // ---------- segments ----------
@@ -250,6 +257,7 @@ export const useSessionStore = defineStore('session', () => {
   let captureOpening = false;
   let captureStart = 0;
   let captureRaf = 0;
+  let captureGeneration = 0;
 
   // ---------- demos ----------
   const demoBusy = ref<'race' | 'whoop' | null>(null);
@@ -454,6 +462,8 @@ export const useSessionStore = defineStore('session', () => {
     parseState.value = 'parsing';
     parseFrames.value = 0;
     parseError.value = null;
+    logRetentionLimited.value = false;
+    analysisError.value = null;
     logHeaders.value = new Map();
     logSummary.value = null;
     logBatches.value = [];
@@ -511,8 +521,9 @@ export const useSessionStore = defineStore('session', () => {
       logBatches.value = result.batches;
       logSessions.value = result.summary?.sessions ?? [];
       selectedSessionIndex.value = logSessions.value[0]?.index ?? 0;
+      logRetentionLimited.value = result.batchesTruncated;
       const selectedHeader = logHeader.value;
-      if (selectedHeader !== null) {
+      if (selectedHeader !== null && !result.batchesTruncated) {
         const built = buildSessionStreams(
           result.batches,
           selectedHeader,
@@ -546,7 +557,12 @@ export const useSessionStore = defineStore('session', () => {
     });
     worker.onmessage = (event: MessageEvent<DspWorkerResponse>) => {
       const message = event.data;
+      if (message.type === 'error') {
+        handleDspFailure(message.message);
+        return;
+      }
       if (message.type !== 'result') return;
+      analysisError.value = null;
       dspReports.value = message.reports;
       health.value = message.health;
       metrics.value = message.metrics;
@@ -563,12 +579,33 @@ export const useSessionStore = defineStore('session', () => {
         buildPlanNow();
       }
     };
-    // A failed deserialization must not leave the UI stuck in "computing".
+    // A crashed/malformed worker must not leave the UI stuck in "computing".
     worker.onmessageerror = () => {
-      analysisBusy.value = false;
+      handleDspFailure('DSP worker response could not be deserialized');
+    };
+    worker.onerror = (event) => {
+      event.preventDefault();
+      handleDspFailure(event.message || 'DSP worker crashed');
     };
     dspWorker = worker;
     return worker;
+  }
+
+  function handleDspFailure(message: string): void {
+    analysisBusy.value = false;
+    analysisDone.value = false;
+    analysisError.value = message;
+    pendingPlanRebuild = false;
+    demoAutoPlan = false;
+    if (dspWorker !== null) {
+      dspWorker.terminate();
+      dspWorker = null;
+    }
+    streamsInWorker = false;
+    // Transferred stream buffers belonged to the dead worker.
+    streams.value = null;
+    stickDeflection.value = null;
+    timeline.value = null;
   }
 
   /** Drop the DSP worker so a new flight can never inherit old results. */
@@ -602,6 +639,7 @@ export const useSessionStore = defineStore('session', () => {
     health.value = null;
     metrics.value = null;
     analysisDone.value = false;
+    analysisError.value = null;
     plan.value = null;
     planEvidenceRevision.value = null;
     planBlockers.value = null;
@@ -609,7 +647,7 @@ export const useSessionStore = defineStore('session', () => {
     pendingPlanRebuild = wasAnalyzed && hadPlan;
     const header = logHeader.value;
     const rebuilt =
-      header === null
+      header === null || logRetentionLimited.value
         ? null
         : buildSessionStreams(logBatches.value, header, selectedSession.value);
     streams.value = rebuilt;
@@ -622,6 +660,7 @@ export const useSessionStore = defineStore('session', () => {
     const current = streams.value;
     if (current === null || parseState.value !== 'done') return;
     const worker = ensureDspWorker();
+    analysisError.value = null;
     analysisBusy.value = true;
     if (!streamsInWorker) {
       const request: DspRunRequest = {
@@ -752,6 +791,7 @@ export const useSessionStore = defineStore('session', () => {
   // ---------- stick capture ----------
   async function startCapture(source: 'gamepad' | 'webhid' = captureSource.value): Promise<void> {
     if (capturing.value || captureOpening) return;
+    const generation = ++captureGeneration;
     captureOpening = true;
     captureSource.value = source;
     captureError.value = null;
@@ -773,7 +813,12 @@ export const useSessionStore = defineStore('session', () => {
       } catch (error) {
         captureError.value =
           error instanceof WebHidError ? `${error.code}: ${error.message}` : String(error);
-        captureOpening = false;
+        if (generation === captureGeneration) captureOpening = false;
+        return;
+      }
+      if (generation !== captureGeneration) {
+        // Unmounted / mode changed while the browser picker was open.
+        void adapter.close();
         return;
       }
       hidCapture = adapter;
@@ -789,7 +834,7 @@ export const useSessionStore = defineStore('session', () => {
     capturing.value = true;
     captureStart = performance.now();
     const tick = (): void => {
-      if (captureSession === null) return;
+      if (captureSession === null || generation !== captureGeneration) return;
       captureSession.tick();
       captureSamples.value = captureSession.recordedCount;
       captureRates.value = captureSession.rates;
@@ -801,19 +846,26 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   function stopCapture(): void {
-    if (!capturing.value) return;
-    cancelAnimationFrame(captureRaf);
-    capturing.value = false;
+    // Always cancel the rAF loop and release WebHID, including during
+    // unmount/mode-switch races while the device picker is still pending.
+    captureGeneration++;
+    if (captureRaf !== 0) {
+      cancelAnimationFrame(captureRaf);
+      captureRaf = 0;
+    }
+    captureOpening = false;
     const session = captureSession;
+    const hadHid = hidCapture !== null;
+    const wasCapturing = capturing.value;
+    capturing.value = false;
     captureSession = null;
-    const deviceLabel =
-      captureSource.value === 'webhid'
-        ? (hidCapture?.deviceLabel ?? 'WebHID device')
-        : 'Gamepad API device';
     if (hidCapture !== null) {
       void hidCapture.close();
       hidCapture = null;
     }
+    if (!wasCapturing && session === null && !hadHid) return;
+    const deviceLabel =
+      captureSource.value === 'webhid' ? 'WebHID device' : 'Gamepad API device';
     if (session === null) return;
     const rates = session.rates;
     captureRates.value = rates;
@@ -1160,6 +1212,7 @@ export const useSessionStore = defineStore('session', () => {
     parseState,
     parseFrames,
     parseError,
+    logRetentionLimited,
     logHeaders,
     logHeader,
     logSummary,
@@ -1171,6 +1224,7 @@ export const useSessionStore = defineStore('session', () => {
     stickDeflection,
     analysisBusy,
     analysisDone,
+    analysisError,
     dspReports,
     health,
     metrics,

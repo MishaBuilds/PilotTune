@@ -226,4 +226,15 @@ describe('FcClient guarded writes', () => {
     await client.applyCommands(['set foo = 1'], { backupConfirmed: true });
     await expect(client.saveConfig({ confirm: true })).resolves.toEqual({ rebooted: true });
   });
+
+  it('close releases the transport and clears the guarded write state', async () => {
+    const { client, transport } = await withBackup([text('set foo = 1\r\n# ')]);
+    await client.applyCommands(['set foo = 1'], { backupConfirmed: true });
+    await client.close();
+    expect(transport.closed).toBe(true);
+    expect(client.backupSha256).toBeNull();
+    await expect(
+      client.applyCommands(['set foo = 1'], { backupConfirmed: true }),
+    ).rejects.toMatchObject({ code: 'BACKUP_REQUIRED' });
+  });
 });

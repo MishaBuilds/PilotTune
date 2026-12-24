@@ -25,6 +25,8 @@ import type {
 import { AutoDetectBlackboxParser } from './auto-parser.js';
 
 export const MAX_UNACKED_CHUNKS = 2;
+/** Safe decoded-batch memory ceiling when a caller opts into retention. */
+export const DEFAULT_MAX_RETAINED_BATCH_BYTES = 64 * 1024 * 1024;
 
 export type PostResponseFn = (message: ParserWorkerResponse, transfer?: ArrayBuffer[]) => void;
 
@@ -208,6 +210,8 @@ export interface ParserWorkerPort {
 export interface ParserWorkerDriverOptions {
   /** Bounded number of leading batches kept on the main thread; default 0. */
   readonly maxRetainedBatches?: number;
+  /** Bounded decoded bytes kept on the main thread; default 64 MiB. */
+  readonly maxRetainedBatchBytes?: number;
   /** Aborting posts `cancel` to the worker and ends the run. */
   readonly signal?: AbortSignal;
 }
@@ -217,11 +221,20 @@ export interface ParserWorkerRunResult {
   /** All session headers, keyed by `session.index` (multi-session safe). */
   readonly headers: ReadonlyMap<number, BlackboxLogHeader>;
   readonly retainedBatches: readonly BlackboxFrameBatch[];
+  readonly retainedBytes: number;
+  readonly droppedBatches: number;
+  readonly retentionTruncated: boolean;
   readonly summary: ParseSummary | null;
   readonly error: BlackboxParseDiagnostic | null;
   readonly cancelled: boolean;
   readonly maxUnackedChunks: number;
   readonly chunksSent: number;
+}
+
+function batchByteLength(batch: BlackboxFrameBatch): number {
+  let bytes = batch.timeUs.byteLength;
+  for (const column of Object.values(batch.columns)) bytes += column.byteLength;
+  return bytes;
 }
 
 /** A chunk that owns its whole ArrayBuffer can be transferred; otherwise copy. */
@@ -236,11 +249,13 @@ function ownedBuffer(chunk: Uint8Array): ArrayBuffer {
 export class ParserWorkerDriver {
   private readonly port: ParserWorkerPort;
   private readonly maxRetainedBatches: number;
+  private readonly maxRetainedBatchBytes: number;
   private readonly signal: AbortSignal | null;
 
   constructor(port: ParserWorkerPort, options: ParserWorkerDriverOptions = {}) {
     this.port = port;
     this.maxRetainedBatches = options.maxRetainedBatches ?? 0;
+    this.maxRetainedBatchBytes = options.maxRetainedBatchBytes ?? DEFAULT_MAX_RETAINED_BATCH_BYTES;
     this.signal = options.signal ?? null;
   }
 
@@ -253,6 +268,8 @@ export class ParserWorkerDriver {
     let header: BlackboxLogHeader | null = null;
     const headers = new Map<number, BlackboxLogHeader>();
     const retained: BlackboxFrameBatch[] = [];
+    let retainedBytes = 0;
+    let droppedBatches = 0;
     let summary: ParseSummary | null = null;
     let error: BlackboxParseDiagnostic | null = null;
     let cancelled = false;
@@ -314,11 +331,19 @@ export class ParserWorkerDriver {
               headers.set(index, event.header);
               break;
             }
-            case 'batch':
-              if (retained.length < this.maxRetainedBatches) {
+            case 'batch': {
+              const bytes = batchByteLength(event.batch);
+              if (
+                retained.length < this.maxRetainedBatches &&
+                retainedBytes + bytes <= this.maxRetainedBatchBytes
+              ) {
                 retained.push(event.batch);
+                retainedBytes += bytes;
+              } else {
+                droppedBatches++;
               }
               break;
+            }
             case 'summary':
               summary = event.summary;
               finish();
@@ -384,6 +409,9 @@ export class ParserWorkerDriver {
       header,
       headers,
       retainedBatches: retained,
+      retainedBytes,
+      droppedBatches,
+      retentionTruncated: droppedBatches > 0,
       summary,
       error,
       cancelled,

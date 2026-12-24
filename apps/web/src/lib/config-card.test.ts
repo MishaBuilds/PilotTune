@@ -110,6 +110,16 @@ describe('shared config wire format', () => {
     ).toMatchObject({ ok: false, code: 'INVALID_SCHEMA' });
   });
 
+  it('rejects prototype-property health keys instead of accepting them', () => {
+    for (const key of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+      const payload = toPayload(
+        JSON.stringify({ v: 1, n: 'x', c: 'c', f: 'f', a: null, h: key }),
+      );
+      const result = decodeSharedConfig(payload);
+      expect(result).toMatchObject({ ok: false, code: 'INVALID_SCHEMA' });
+    }
+  });
+
   it('never treats a zero rate or zero expo as missing', () => {
     const zero: SharedConfigV1 = {
       ...SAMPLE,

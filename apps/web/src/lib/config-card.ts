@@ -73,13 +73,13 @@ const HEALTH_TO_WIRE: Readonly<Record<SharedHealth, string>> = {
   none: 'x',
 };
 
-const WIRE_TO_HEALTH: Readonly<Record<string, SharedHealth>> = {
-  p: 'pass',
-  c: 'caution',
-  f: 'fail',
-  i: 'insufficient-data',
-  x: 'none',
-};
+const WIRE_TO_HEALTH: ReadonlyMap<string, SharedHealth> = new Map([
+  ['p', 'pass'],
+  ['c', 'caution'],
+  ['f', 'fail'],
+  ['i', 'insufficient-data'],
+  ['x', 'none'],
+]);
 
 const WIRE_KEYS = new Set(['v', 'n', 'c', 'f', 'a', 'r', 'h', 'd']);
 
@@ -191,7 +191,7 @@ function validateWire(raw: unknown): ShareDecodeResult {
     cameraAngleDeg = record['a'];
   }
 
-  const health = WIRE_TO_HEALTH[String(record['h'])];
+  const health = WIRE_TO_HEALTH.get(String(record['h']));
   if (health === undefined) return invalid('health must be one of p, c, f, i, x');
 
   let rates: SharedRates | null = null;

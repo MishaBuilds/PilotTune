@@ -94,6 +94,10 @@ function onFile(event: Event): void {
       </p>
       <p v-if="store.parseState === 'aborted'" class="empty">{{ t('log.aborted') }}</p>
 
+      <p v-if="store.logRetentionLimited" class="alert alert-caution" role="status">
+        {{ t('log.retentionLimited') }}
+      </p>
+
       <div v-if="store.parseError !== null" class="alert alert-error" role="alert">
         <strong>{{ t('log.rejected') }}</strong>
         <span>

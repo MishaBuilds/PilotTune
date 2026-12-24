@@ -8,6 +8,7 @@
  * logic itself is tested in `@pilottune/bb-parser`.
  */
 import {
+  DEFAULT_MAX_RETAINED_BATCH_BYTES,
   ParserWorkerDriver,
   type BlackboxFrameBatch,
   type BlackboxLogHeader,
@@ -18,6 +19,13 @@ import {
 } from '@pilottune/bb-parser';
 
 export const LOG_CHUNK_BYTES = 1024 * 1024;
+/** Explicit safe retention cap: decoded data can be several times the raw log. */
+export const MAX_RETAINED_LOG_BATCHES = 512;
+export const MAX_RETAINED_LOG_BATCH_BYTES = DEFAULT_MAX_RETAINED_BATCH_BYTES;
+export const LOG_RETENTION_LIMITS = {
+  maxRetainedBatches: MAX_RETAINED_LOG_BATCHES,
+  maxRetainedBatchBytes: MAX_RETAINED_LOG_BATCH_BYTES,
+} as const;
 
 export interface ParseLogCallbacks {
   /** Called with the count of frames received so far (bounded progress). */
@@ -29,6 +37,9 @@ export interface ParseLogResult {
   /** All session headers, keyed by `session.index`. */
   readonly headers: ReadonlyMap<number, BlackboxLogHeader>;
   readonly batches: readonly BlackboxFrameBatch[];
+  /** True when the retention cap dropped batches; the UI must degrade explicitly. */
+  readonly batchesTruncated: boolean;
+  readonly droppedBatches: number;
   readonly summary: ParseSummary | null;
   readonly error: BlackboxParseDiagnostic | null;
   readonly cancelled: boolean;
@@ -76,13 +87,15 @@ export async function parseLogFile(
     }
     tee.onmessage?.(message);
   };
-  // Retain every batch: the composition root rebuilds analysis streams when
-  // the pilot switches flights, without re-parsing. Memory ceiling: decoded
-  // Float64 batches stay alive for the loaded file, roughly the column data
-  // size of the log (hundreds of MB for a 50-100 MB multi-session .bbl).
-  // Eviction would trade memory for a re-parse; not done in v0.2.
-  const driverOptions: { maxRetainedBatches: number; signal?: AbortSignal } = {
-    maxRetainedBatches: Number.POSITIVE_INFINITY,
+  // Retain decoded batches only within explicit count and byte ceilings.
+  // Past the limit analysis degrades with a visible notice instead of OOM.
+  const driverOptions: {
+    maxRetainedBatches: number;
+    maxRetainedBatchBytes: number;
+    signal?: AbortSignal;
+  } = {
+    maxRetainedBatches: LOG_RETENTION_LIMITS.maxRetainedBatches,
+    maxRetainedBatchBytes: LOG_RETENTION_LIMITS.maxRetainedBatchBytes,
   };
   if (options.signal !== undefined) driverOptions.signal = options.signal;
   const driver = new ParserWorkerDriver(tee, driverOptions);
@@ -95,6 +108,8 @@ export async function parseLogFile(
       header: result.header,
       headers: result.headers,
       batches: result.retainedBatches,
+      batchesTruncated: result.retentionTruncated,
+      droppedBatches: result.droppedBatches,
       summary: result.summary,
       error: result.error,
       cancelled: result.cancelled,

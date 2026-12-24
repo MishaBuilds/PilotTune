@@ -12,9 +12,10 @@
 /* eslint-disable no-undef -- service worker globals (self, caches) are
    provided by the browser; the shared eslint config has no serviceworker
    globals entry and the root config is out of scope for this PR. */
-const CACHE = 'pilottune-shell-v6';
-const SCOPE = new URL('./', self.location);
-const SHELL = SCOPE.href;
+const CACHE = 'pilottune-shell-v7';
+const CACHE_PREFIX = 'pilottune-';
+const SCOPE = new URL('./', self.location).href;
+const SHELL = SCOPE;
 const PRECACHE = [SHELL, new URL('favicon.svg', SCOPE).href, new URL('manifest.webmanifest', SCOPE).href];
 
 self.addEventListener('install', (event) => {
@@ -32,7 +33,9 @@ self.addEventListener('activate', (event) => {
     (async () => {
       const keys = await caches.keys();
       for (const key of keys) {
-        if (key !== CACHE) await caches.delete(key);
+        // Only remove this app's old shells; never touch other apps' caches
+        // that may share the same origin (for example GitHub Pages).
+        if (key.startsWith(CACHE_PREFIX) && key !== CACHE) await caches.delete(key);
       }
       await self.clients.claim();
     })(),
@@ -44,6 +47,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // never touch remote resources
+  if (!url.href.startsWith(self.registration.scope)) return; // only this app's scope
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);

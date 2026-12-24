@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, watch } from 'vue';
 import { formatHz } from '../lib/format';
 import QuestionnaireForm from './QuestionnaireForm.vue';
 import { useI18n, type MessageKey } from '../lib/i18n';
@@ -27,6 +27,13 @@ function onCaptureFile(event: Event): void {
   if (file !== undefined) void store.importCaptureFile(file);
   input.value = '';
 }
+
+// Unmount (section switch) or workflow switch must stop rAF + WebHID.
+watch(
+  () => store.mode,
+  () => store.stopCapture(),
+);
+onBeforeUnmount(() => store.stopCapture());
 </script>
 
 <template>

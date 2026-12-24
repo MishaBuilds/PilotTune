@@ -91,7 +91,10 @@ describe('docs/04 §11 100 MB streaming performance method', () => {
           handler.handleMessage(message as ParserWorkerRequest);
         };
 
-        const driver = new ParserWorkerDriver(driverPort, { maxRetainedBatches: 2 });
+        const driver = new ParserWorkerDriver(driverPort, {
+          maxRetainedBatches: 2,
+          maxRetainedBatchBytes: 1024 * 1024,
+        });
         const startedAt = Date.now();
         const result = await driver.run(readOneMibChunks(generated.path));
         const elapsedMs = Date.now() - startedAt;
@@ -111,6 +114,9 @@ describe('docs/04 §11 100 MB streaming performance method', () => {
         }
         // Retained batches stay bounded; no array proportional to all samples.
         expect(result.retainedBatches.length).toBeLessThanOrEqual(2);
+        expect(result.retainedBytes).toBeLessThanOrEqual(1024 * 1024);
+        expect(result.retentionTruncated).toBe(true);
+        expect(result.droppedBatches).toBeGreaterThan(0);
         // Generous budget, no micro-benchmark.
         expect(elapsedMs).toBeLessThan(TIME_BUDGET_MS);
       } finally {

@@ -362,7 +362,33 @@ describe('Mechanical Health: VIBRATION boundaries', () => {
     );
     expect(find(report, 'VIBRATION').status).toBe('insufficient-data');
   });
+
+  it('is insufficient-data with unverified gyro scale (never compares raw as deg/s)', () => {
+    for (const gyro of [
+      noiseGyroWithScale({ fullScaleDps: null }),
+      noiseGyroWithScale({ fullScaleDps: 2000, scaleSource: 'unavailable' }),
+    ]) {
+      const report = computeFullLoopHealth(baselineInput({ gyro }));
+      const vibration = find(report, 'VIBRATION');
+      expect(vibration.status).toBe('insufficient-data');
+      expect(vibration.measured).toBeNull();
+      expect(report.status).toBe('insufficient-data');
+      expect(report.aggressiveTuningAllowed).toBe(false);
+    }
+  });
 });
+
+function noiseGyroWithScale(opts: { fullScaleDps: number | null; scaleSource?: 'unavailable' }): GyroStreamInput {
+  const timeS = uniformTimes(COUNT, FS);
+  const rng = makeRng(77);
+  const roll = new Float64Array(COUNT);
+  for (let i = 0; i < COUNT; i++) roll[i] = (rng() * 2 - 1) * 1040;
+  const zeros = new Float64Array(COUNT);
+  return buildGyro(timeS, [roll, zeros, zeros], {
+    fullScaleDps: opts.fullScaleDps,
+    ...(opts.scaleSource === undefined ? {} : { scaleSource: opts.scaleSource }),
+  });
+}
 
 describe('Mechanical Health: MOTOR_POLES and aggregation', () => {
   it('maps audit statuses to pass / caution / insufficient-data', () => {

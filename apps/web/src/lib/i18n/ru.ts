@@ -117,6 +117,8 @@ export const ru: Messages = {
   'tune.kpiPilotSub': 'Распределение стиков в среднем диапазоне',
   'tune.noData': 'пока нет данных',
   'tune.analysisRunning': 'Анализ выполняется в Worker…',
+  'tune.analysisFailed':
+    'Анализ не удался в DSP worker: {message}. Импортируйте лог заново и повторите.',
   'tune.stickOnlySegments':
     'Сегменты относятся к логу Blackbox. Stick-First использует весь захват для метрик.',
   'tune.fftUnavailable':
@@ -587,6 +589,8 @@ export const ru: Messages = {
   'log.duration': 'Длительность',
   'log.parseIssues': 'Проблемы разбора',
   'log.fileSha': 'SHA-256 файла',
+  'log.retentionLimited':
+    'Лог слишком большой, чтобы безопасно удерживать все декодированные кадры в памяти. Сводка разбора показана, но анализ этого файла отключён; разделите лог или используйте меньший фрагмент полёта.',
   'log.flightInside': 'Полёт в этом файле (сессий: {count})',
   'log.selectFlightAria': 'Выбрать полёт из этого лога',
   'log.recompute': 'Пересчитать анализ',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import {
   FcClient,
   FcClientError,
@@ -75,6 +75,27 @@ function describeError(error: unknown): string {
   return String(error);
 }
 
+function handleClientError(error: unknown): string {
+  if (error instanceof FcClientError && error.code === 'DISCONNECTED') {
+    const current = client;
+    client = null;
+    if (current !== null) void current.close().catch(() => undefined);
+    connection.value = 'closed';
+    metadata.value = null;
+    backupSha.value = null;
+    resetWriteConfirmation();
+  }
+  return describeError(error);
+}
+
+function closeClientOnUnmount(): void {
+  const current = client;
+  client = null;
+  if (current !== null) void current.close().catch(() => undefined);
+}
+
+onBeforeUnmount(closeClientOnUnmount);
+
 const { t } = useI18n();
 
 function connectionLabel(value: 'closed' | 'connecting' | 'open'): string {
@@ -89,19 +110,26 @@ async function connect(): Promise<void> {
   errorText.value = null;
   message.value = null;
   connection.value = 'connecting';
+  let next: FcClient | null = null;
   try {
     if (navigatorLike === undefined) return;
     const transport = await requestWebSerialTransport(navigatorLike);
-    const next = new FcClient({ transport });
+    next = new FcClient({ transport });
     await next.open();
     client = next;
     resetWriteConfirmation();
     metadata.value = await next.readMetadata();
     resetWriteConfirmation();
+    next = null;
     connection.value = 'open';
     message.value = t('fc.msgConnected');
   } catch (error) {
+    if (next !== null) void next.close().catch(() => undefined);
+    if (client === next) client = null;
     connection.value = 'closed';
+    metadata.value = null;
+    backupSha.value = null;
+    resetWriteConfirmation();
     errorText.value = describeError(error);
   } finally {
     busy.value = false;
@@ -111,7 +139,9 @@ async function connect(): Promise<void> {
 async function disconnect(): Promise<void> {
   busy.value = true;
   try {
-    await client?.close();
+    const current = client;
+    client = null;
+    await current?.close();
   } catch (error) {
     errorText.value = describeError(error);
   } finally {
@@ -119,8 +149,7 @@ async function disconnect(): Promise<void> {
     connection.value = 'closed';
     metadata.value = null;
     backupSha.value = null;
-    backupConfirmed.value = false;
-    lastApplyOk.value = false;
+    resetWriteConfirmation();
     busy.value = false;
   }
 }
@@ -138,7 +167,7 @@ async function readBackup(): Promise<void> {
     resetWriteConfirmation();
     message.value = t('fc.msgBackupCaptured', { chars: backup.text.length });
   } catch (error) {
-    errorText.value = describeError(error);
+    errorText.value = handleClientError(error);
   } finally {
     busy.value = false;
   }
@@ -179,7 +208,7 @@ async function applyBlock(kind: 'plan' | 'rollback'): Promise<void> {
     }
   } catch (error) {
     lastApplyOk.value = false;
-    errorText.value = describeError(error);
+    errorText.value = handleClientError(error);
   } finally {
     busy.value = false;
   }
@@ -200,7 +229,7 @@ async function save(): Promise<void> {
       : t('fc.msgSavedAnswered');
     lastApplyOk.value = false;
   } catch (error) {
-    errorText.value = describeError(error);
+    errorText.value = handleClientError(error);
   } finally {
     busy.value = false;
   }

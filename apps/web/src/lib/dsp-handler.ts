@@ -36,6 +36,7 @@ import type {
   DspRunRequest,
   DspWorkerRequest,
   DspWorkerResponse,
+  DspWorkerResultResponse,
 } from './dsp-protocol.js';
 import { DSP_GROUPS } from './dsp-protocol.js';
 
@@ -96,7 +97,7 @@ export function createDspWorkerHandler(
     cameraAngle: CameraAnglePayload | null,
     motorPoles: MotorPolesAudit,
     powerCli: PowerCliValues,
-  ): DspWorkerResponse => {
+  ): DspWorkerResultResponse => {
     if (stored === null) {
       return {
         type: 'result',
@@ -150,6 +151,22 @@ export function createDspWorkerHandler(
     };
   };
 
+  const safeAnalyze = (
+    segments: readonly FlightSegment[],
+    cameraAngle: CameraAnglePayload | null,
+    motorPoles: MotorPolesAudit,
+    powerCli: PowerCliValues,
+  ): DspWorkerResponse => {
+    try {
+      return analyze(segments, cameraAngle, motorPoles, powerCli);
+    } catch (error) {
+      return {
+        type: 'error',
+        message: error instanceof Error ? error.message : String(error),
+      };
+    }
+  };
+
   return {
     handleMessage(message: DspWorkerRequest): void {
       if (message.type === 'run') {
@@ -165,13 +182,13 @@ export function createDspWorkerHandler(
           parse: message.parse,
         };
         postResponse(
-          analyze(message.segments, message.cameraAngle, message.motorPoles, message.powerCli),
+          safeAnalyze(message.segments, message.cameraAngle, message.motorPoles, message.powerCli),
         );
         return;
       }
       const recompute = message as DspRecomputeRequest;
       postResponse(
-        analyze(recompute.segments, recompute.cameraAngle, recompute.motorPoles, recompute.powerCli),
+        safeAnalyze(recompute.segments, recompute.cameraAngle, recompute.motorPoles, recompute.powerCli),
       );
     },
   };

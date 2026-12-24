@@ -68,7 +68,7 @@ export interface DspRecomputeRequest {
 
 export type DspWorkerRequest = DspRunRequest | DspRecomputeRequest;
 
-export interface DspWorkerResponse {
+export interface DspWorkerResultResponse {
   readonly type: 'result';
   readonly reports: readonly DspReport[];
   readonly health: MechanicalHealthReport | null;
@@ -79,3 +79,10 @@ export interface DspWorkerResponse {
   /** Set when no streams were ever supplied (stick-first or pre-parse). */
   readonly emptyReason: 'NO_STREAMS' | null;
 }
+
+export interface DspWorkerErrorResponse {
+  readonly type: 'error';
+  readonly message: string;
+}
+
+export type DspWorkerResponse = DspWorkerResultResponse | DspWorkerErrorResponse;

@@ -280,6 +280,52 @@ describe('docs/03 §4 frame validation', () => {
   });
 });
 
+describe('PR-24b text parser resource limits', () => {
+  it('rejects a header line larger than MAX_HEADER_LINE_BYTES', async () => {
+    const lines = headerLines();
+    lines.push(`H huge:${'x'.repeat(5000)}`);
+    const events = await parseText(`${lines.join('\n')}\nI 0,0,0,0,1350,0,0,0,0,0,0,1000,1100,1200,1300\n`);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.type).toBe('error');
+    if (events[0]?.type === 'error') {
+      expect(events[0].error.code).toBe('MALFORMED_HEADER');
+      expect(events[0].error.message).toContain('exceeds 4096 bytes');
+    }
+  });
+
+  it('rejects a header block with more than MAX_HEADER_LINES lines', async () => {
+    const lines = headerLines();
+    for (let i = 0; i < 520; i++) lines.push(`H extra_${i}:value`);
+    const events = await parseText(`${lines.join('\n')}\nI 0,0,0,0,1350,0,0,0,0,0,0,1000,1100,1200,1300\n`);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.type).toBe('error');
+    if (events[0]?.type === 'error') {
+      expect(events[0].error.code).toBe('MALFORMED_HEADER');
+      expect(events[0].error.message).toContain('exceeds 512 lines');
+    }
+  });
+
+  it('bounds pending line memory and rejects a file without newlines', async () => {
+    const chunks: Uint8Array[] = [];
+    const piece = new TextEncoder().encode('A'.repeat(16 * 1024));
+    for (let i = 0; i < 8; i++) chunks.push(piece);
+    const events: ParseEvent[] = [];
+    for await (const event of new TextBlackboxParser().parse(
+      (async function* () {
+        for (const chunk of chunks) yield chunk;
+      })(),
+    )) {
+      events.push(event);
+    }
+    expect(events).toHaveLength(1);
+    expect(events[0]?.type).toBe('error');
+    if (events[0]?.type === 'error') {
+      expect(events[0].error.code).toBe('MALFORMED_HEADER');
+      expect(events[0].error.message).toContain('without a newline');
+    }
+  });
+});
+
 describe('docs/03 §4 ParseOptions.signal: abort stops the parse', () => {
   it('an aborted signal ends the parse with a summary of frames so far', async () => {
     const controller = new AbortController();
