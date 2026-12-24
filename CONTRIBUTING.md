@@ -10,7 +10,7 @@ PilotTune must remain independent of copyleft and proprietary implementations.
 
 - `betaflight/betaflight` and `betaflight/betaflight-app`: GPL-3.0. Do not copy source code, comments, tests, documentation prose, or patches.
 - `WTRateFinder`: proprietary, "All rights reserved". Do not copy code, formulas, weights, thresholds, or assets. The metrics in `docs/04-ALGORITHMS-AND-TESTPACK.md` are PilotTune's own definitions.
-- Any other GPL/AGPL/LGPL or proprietary source, unless a maintainer has recorded a license review before the contribution.
+- Any other copyleft (GNU Affero/Lesser) or proprietary source, unless a maintainer has recorded a license review before the contribution.
 
 **Allowed inputs**
 
@@ -23,17 +23,19 @@ PilotTune must remain independent of copyleft and proprietary implementations.
 
 1. Do not paste code or comments from a forbidden source into an issue, PR, test, or commit.
 2. Do not paraphrase proprietary formulas line by line. Derive algorithms from first principles and document assumptions in `docs/04-ALGORITHMS-AND-TESTPACK.md`.
-3. Never add `SPDX-License-Identifier: GPL-...` or GNU license headers to new files. The `pnpm check:gpl` CI gate scans `packages/` and `apps/` and fails on those headers. It intentionally does not reject the word `betaflight`, which is legitimate in adapters, enums, and docs.
+3. Never add copyleft SPDX expressions or GNU copyleft license headers to any tracked file. The `pnpm check:gpl` CI gate scans all tracked text files (except `LICENSE` and the gate script/tests) and fails on them; its behavior is covered by `scripts/check-license-headers.test.mjs`. It intentionally does not reject the word `betaflight`, which is legitimate in adapters, enums, and docs.
 4. State the origin of every new fixture in its README or metadata. Never commit real GPS coordinates, home points, craft IDs, pilot names, or API keys.
 
 ## Development setup
 
-Requirements: Node.js `>=22.18.0` and pnpm `12.30.1`.
+Requirements: Node.js `>=24` and pnpm `12.30.1`.
 
 ```sh
 pnpm install
 pnpm dev
 ```
+
+`pnpm dev`, `pnpm typecheck`, `pnpm test`, and `pnpm build` build the workspace packages first (or automatically via pre-steps), so a clean checkout never hits missing `dist/` outputs. `pnpm test` also runs the license-gate script tests.
 
 Before opening a PR, run the full local gate:
 
@@ -64,7 +66,7 @@ CI runs the same commands on a clean checkout. Do not weaken or bypass them.
 - No silent defaults for missing firmware settings. Return a missing-value diagnostic instead.
 - No backend, telemetry, remote fonts, or mandatory LLM calls in v0.1.
 - No `SharedArrayBuffer` in v0.1; the app must run on static hosting without COOP/COEP headers.
-- Keep WebSerial and FC profile writing out of v0.1. `fc-client` remains a stub until v0.2.
+- Keep WebSerial optional and mock-tested in v0.2. The default path remains manual `diff all` + clipboard; never auto-write to a flight controller.
 - UI changes must keep the app keyboard-accessible, responsive, and legible at mobile and desktop widths.
 
 ## Tests and fixtures

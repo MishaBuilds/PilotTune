@@ -2625,6 +2625,14 @@ code,
     gap: 2px;
   }
 
+  .ui-btn,
+  .btn,
+  .step-btn {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+
   .topbar-actions {
     gap: 5px;
   }

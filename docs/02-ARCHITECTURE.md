@@ -5,7 +5,7 @@
 | Status | Accepted for PR-0 |
 | Date | 2026-12-22 |
 | Scope | v0.1 architecture plus the v0.2 alpha additions (experimental WebSerial, local fleet history), with explicit v0.3 extension points |
-| Related ADRs | `docs/05-ADR/001` … `005` |
+| Related ADRs | `docs/05-ADR/001` … `007` |
 
 ## 1. Architectural principles
 
@@ -29,7 +29,7 @@ flowchart LR
     Stick["@pilottune/stick-capture<br/>Gamepad / WebHID"]
     DSP["@pilottune/dsp-engine<br/>FFT / Step Response / hints"]
     Rules["@pilottune/tuner-rules<br/>adapters / gates / clamps"]
-    FC["@pilottune/fc-client<br/>v0.2 stub only"]
+    FC["@pilottune/fc-client<br/>v0.2 WebSerial boundary (mock-tested)"]
     Project["Project JSON<br/>export / import"]
   end
 
@@ -46,7 +46,7 @@ flowchart LR
   UI -. "v0.3 optional: BYOK / Ollama" .-> LLM["LLM plugin"]
 ```
 
-v0.1 has no arrow from `apps/web` to `fc-client` at runtime. v0.2 adds one optional arrow, used only from the explicit WebSerial panel. The optional LLM plugin and audio test-pack conductor are v0.3 and are not part of the v0.1 runtime graph.
+v0.1 has no arrow from `apps/web` to `fc-client` at runtime. v0.2 adds one optional arrow, used only from the explicit WebSerial panel. The optional LLM plugin is v0.3 and is not part of the core runtime graph. The offline Field Conductor audio test-pack coach is an optional v0.2 alpha panel; it is not required for parsing, analysis, or tuning.
 
 ## 3. Full Loop Mode data flow
 
@@ -258,10 +258,10 @@ Gate precedence is strict:
 | --- | --- | --- |
 | v0.2 | WebSerial MSP v1 metadata and guarded CLI | `fc-client` behind a transport interface, invoked only by explicit user action. Implemented experimentally; **mock-tested only, no real-FC validation**. |
 | v0.2 | Chirp / Autotune 2026.12 data | New reader in `bb-parser` / `tuner-rules` after `[VERIFY] V-1`, `V-2` |
-| v0.2 | Fleet history | IndexedDB repository in `apps/web`, same `SessionRecordV1` shape. Implemented in `0.2.0-alpha`. |
+| v0.2 | Fleet history | IndexedDB repository in `apps/web`, same `SessionRecordV1` shape. Implemented in `0.2.0-alpha`, hardened in `0.2.1-alpha`. |
+| v0.2 | Offline Field Conductor | Optional audio/beep test-pack coach panel in `apps/web`; no network, no LLM, and no coupling to parser or gates. |
 | v0.2+ | `SharedArrayBuffer` | Optional optimization only if static hosting gains COOP/COEP; never required |
 | v0.3 | Optional LLM adapter (BYOK / Ollama) | Optional plugin boundary; core results and CLI must work without it |
-| v0.3 | Audio test-pack conductor | Separate UI/module; no coupling to v0.1 parser or gates |
 
 ## 13. Decision records
 

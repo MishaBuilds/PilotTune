@@ -6,13 +6,13 @@ Hard rules for every agent session. Read `docs/01-PRD.md`, `docs/02-ARCHITECTURE
 
 - Implement only the current PR slice from the roadmap. Do not pull work forward from PR-1…PR-5.
 - v0.1 is a browser-only, offline-capable app. No mandatory backend, account, telemetry, or LLM.
-- v0.1 accepts `.bbl` / `.bfl` import and clipboard CLI. v0.2 alpha adds an optional experimental WebSerial panel and local IndexedDB fleet history; keep both optional. Do not add automatic FC writes, audio test-pack conduction, LLM calls, or `SharedArrayBuffer`.
+- v0.1 accepts `.bbl` / `.bfl` import and clipboard CLI. v0.2 alpha adds an optional experimental WebSerial panel, local IndexedDB fleet history, and the optional offline Field Conductor audio/beep test-pack coach; keep all three optional. Do not add automatic FC writes, LLM calls, or `SharedArrayBuffer`.
 - `packages/fc-client` is the v0.2 WebSerial MSP/CLI boundary. Only the explicit optional panel in `apps/web` may import it; no v0.1 flow may depend on it. WebSerial is mock-tested only until real-FC validation closes `V-5`.
 - Do not write application business logic outside the owning package.
 
 ## Clean-room and licensing
 
-- Project license is Apache-2.0. Copying GPL-3.0, AGPL, or LGPL code into `packages/` or `apps/` is forbidden.
+- Project license is Apache-2.0. Copying GPL-3.0, GNU Affero, or GNU Lesser code into `packages/` or `apps/` is forbidden.
 - Never copy code, comments, tests, or prose from `betaflight/betaflight` or `betaflight/betaflight-app` (GPL-3.0).
 - Never copy code or formulas from `WTRateFinder` (proprietary, all rights reserved). Use only the transparent definitions in `docs/04-ALGORITHMS-AND-TESTPACK.md`.
 - Public Betaflight CLI output, setting names, and range facts are interface facts, not copied implementation.

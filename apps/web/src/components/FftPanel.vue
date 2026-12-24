@@ -8,7 +8,7 @@ import { useI18n } from '../lib/i18n';
 import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 type GroupId = 'all' | 'hover' | 'punch-outs' | 'split-s';
 const GROUPS: readonly GroupId[] = ['all', 'hover', 'punch-outs', 'split-s'];
@@ -100,7 +100,9 @@ const overlayValues = computed<Record<string, string>>(() => {
   return out;
 });
 
-const markers = computed<readonly FftMarker[]>(() => buildFftMarkers(overlayValues.value));
+const markers = computed<readonly FftMarker[]>(() =>
+  buildFftMarkers(overlayValues.value, locale.value),
+);
 
 /** Markers that intersect the drawn band; a note has no geometry. */
 function visibleMarkers(spectrum: AxisSpectrum | null): readonly FftMarker[] {

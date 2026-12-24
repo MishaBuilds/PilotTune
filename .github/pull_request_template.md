@@ -4,7 +4,7 @@
 
 ## Checklist
 
-- [ ] Apache-2.0 clean-room: no GPL-3.0/AGPL/LGPL code from `betaflight/betaflight` or `betaflight/betaflight-app`, and no proprietary code or formulas from `WTRateFinder`.
+- [ ] Apache-2.0 clean-room: no GPL-3.0, GNU Affero, or GNU Lesser code from `betaflight/betaflight` or `betaflight/betaflight-app`, and no proprietary code or formulas from `WTRateFinder`.
 - [ ] `pnpm lint` passes
 - [ ] `pnpm check:gpl` passes
 - [ ] `pnpm typecheck` passes

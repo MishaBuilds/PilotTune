@@ -6,6 +6,7 @@
  * fully offline: it works even when no TTS voice is installed.
  */
 import type { ConductorCue } from './conductor';
+import type { Locale } from './i18n';
 
 export type SoundMode = 'voice-beeps' | 'beeps' | 'silent';
 export type EffectiveSoundMode = 'voice-beeps' | 'beeps' | 'silent';
@@ -93,7 +94,8 @@ export interface ConductorSoundOptions {
   contextFactory?: () => AudioContextLike | null;
   speechFactory?: () => SpeechSynthesisLike | null;
   wakeLockFactory?: () => WakeLockLike | null;
-  utteranceFactory?: (text: string) => SpeechUtteranceLike | null;
+  utteranceFactory?: (text: string, lang?: string) => SpeechUtteranceLike | null;
+  locale?: Locale;
 }
 
 export function defaultAudioContext(): AudioContextLike | null {
@@ -144,15 +146,17 @@ export class ConductorSound {
   private readonly contextFactory: () => AudioContextLike | null;
   private readonly speechFactory: () => SpeechSynthesisLike | null;
   private readonly wakeLockFactory: () => WakeLockLike | null;
-  private readonly utteranceFactory: (text: string) => SpeechUtteranceLike | null;
+  private readonly utteranceFactory: (text: string, lang?: string) => SpeechUtteranceLike | null;
   private context: AudioContextLike | null;
   private speech: SpeechSynthesisLike | null;
   private wakeLock: WakeLockLike | null;
   private wakeSentinel: WakeLockSentinelLike | null = null;
+  private localeValue: Locale;
 
   constructor(options: ConductorSoundOptions = {}) {
     this.modeValue = options.mode ?? 'voice-beeps';
     this.volumeValue = clamp01(options.volume ?? 0.6);
+    this.localeValue = options.locale ?? 'en';
     this.context = options.audioContext ?? null;
     this.speech = options.speech ?? null;
     this.wakeLock = options.wakeLock ?? null;
@@ -161,7 +165,20 @@ export class ConductorSound {
     this.wakeLockFactory = options.wakeLockFactory ?? defaultWakeLock;
     this.utteranceFactory =
       options.utteranceFactory ??
-      ((text) => ({ text, lang: 'en-US', rate: 1, volume: this.volumeValue }));
+      ((text, lang) => ({
+        text,
+        lang: lang ?? (this.localeValue === 'ru' ? 'ru-RU' : 'en-US'),
+        rate: 1,
+        volume: this.volumeValue,
+      }));
+  }
+
+  get locale(): Locale {
+    return this.localeValue;
+  }
+
+  setLocale(locale: Locale): void {
+    this.localeValue = locale;
   }
 
   get mode(): SoundMode {
@@ -230,13 +247,19 @@ export class ConductorSound {
         this.playTones('finished');
         if (voice) {
           this.cancelSpeech();
-          this.speak('Test pack complete. Disarm and save your log.');
+          this.speak(
+            this.localeValue === 'ru'
+              ? 'Тест-пак завершён. Снимите с охраны и сохраните лог.'
+              : 'Test pack complete. Disarm and save your log.',
+          );
         }
         break;
       case 'stopped':
         this.playTones('stopped');
         this.cancelSpeech();
-        if (voice) this.speak('Stopped.');
+        if (voice) {
+          this.speak(this.localeValue === 'ru' ? 'Остановлено.' : 'Stopped.');
+        }
         break;
     }
   }
@@ -245,7 +268,10 @@ export class ConductorSound {
     if (this.effectiveMode !== 'voice-beeps') return;
     const synth = this.ensureSpeech();
     if (synth === null) return;
-    const utterance = this.utteranceFactory(text);
+    const utterance = this.utteranceFactory(
+      text,
+      this.localeValue === 'ru' ? 'ru-RU' : 'en-US',
+    );
     if (utterance === null) return;
     try {
       synth.speak(utterance);

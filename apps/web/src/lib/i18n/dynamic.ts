@@ -130,6 +130,9 @@ export function localizePowerHint(
   locale?: Locale,
 ): string {
   if (code === 'MISSING_CLI_VALUE') {
+    if (message.includes('tpa_')) {
+      return translate('power.hint.tpaIncomplete', undefined, locale);
+    }
     const key: MessageKey = message.includes('cannot be audited')
       ? 'power.hint.missingSagComp'
       : 'power.hint.missingSagCompShort';

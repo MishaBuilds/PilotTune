@@ -749,7 +749,7 @@ onBeforeUnmount(() => {
           ></canvas>
         </div>
 
-        <p class="trainer-readout" aria-live="polite">{{ readout }}</p>
+        <p class="trainer-readout">{{ readout }}</p>
         <p class="chart-caption trainer-zones">{{ t('trainer.canvas.zones') }}</p>
 
         <div class="row trainer-badges">

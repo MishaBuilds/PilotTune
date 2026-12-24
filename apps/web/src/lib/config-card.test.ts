@@ -162,6 +162,19 @@ describe('config card drawing', () => {
     expect(text).toContain('No raw .bbl included');
   });
 
+  it('redraws localized Russian labels and health status', () => {
+    const ctx = fakeContext();
+    drawConfigCard(ctx, SAMPLE, 'ru');
+    const text = ctx.texts.join('\n');
+    expect(text).toContain('КАРТОЧКА КОНФИГА ДЛЯ КОМАНДЫ');
+    expect(text).toContain('Здоровье: норма');
+    expect(text).toContain('Текущие Rates');
+    expect(text).toContain('Выбранные изменения');
+    expect(text).toContain('Без исходного .bbl');
+    expect(text).not.toContain('Health: pass');
+    expect(text).not.toContain('No raw .bbl included');
+  });
+
   it('shows Audit / Rates only and at most six deltas', () => {
     const auditCtx = fakeContext();
     drawConfigCard(auditCtx, { ...SAMPLE, rates: null, deltas: [] });

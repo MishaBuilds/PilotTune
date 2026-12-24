@@ -21,7 +21,7 @@ import { useSessionStore } from '../stores/session';
 
 const store = useSessionStore();
 const appStore = useAppStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const copyNote = ref<string | null>(null);
@@ -71,11 +71,11 @@ const config = computed<SharedConfigV1>(() => {
 function redraw(): void {
   const canvas = canvasRef.value;
   if (canvas === null) return;
-  renderConfigCard(canvas, config.value);
+  renderConfigCard(canvas, config.value, locale.value);
 }
 
 watch(
-  config,
+  [config, locale],
   () => {
     copyNote.value = null;
     shareLink.value = null;

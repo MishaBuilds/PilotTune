@@ -7,7 +7,7 @@
 | Product | `PilotTune` |
 | License | `Apache-2.0` |
 | Docs and code language | English |
-| Target release | v0.1 (`0.1.0-alpha` released), v0.2 (`0.2.0-alpha` in progress: PR-9…PR-11) |
+| Target release | v0.1 (`0.1.0-alpha` released), v0.2 (`0.2.1-alpha` safety hotfix released 2026-12-24) |
 
 ## 1. Product summary
 
@@ -76,7 +76,7 @@ Profile identity is stored with each session. Rule weights are profile-specific;
 | Reading chirp / Autotune 2026.12 data | v0.2+ | Do not duplicate Betaflight Autotune (50° / 60° / 72.5° phase margin, `chirp_repeat`). Exact CLI names and chirp segment format remain `[VERIFY]`. |
 | Fleet history in IndexedDB | v0.2 (implemented in `0.2.0-alpha`) | Local garage of quads and sessions plus FFT wear comparison; JSON export/import stays compatible. |
 | Optional LLM adapter (BYOK / Ollama) | v0.3 | Optional only; never needed for parsing, analysis, or tuning. |
-| Audio test-pack conductor | v0.3 | Deferred with the optional LLM work. |
+| Audio test-pack conductor (Field Conductor) | v0.2 (implemented in `0.2.0-alpha`, hardened in `0.2.1-alpha`) | Optional offline voice/beep coach and Wake Lock panel; no network, no LLM, and not required for parsing or tuning. |
 | `SharedArrayBuffer` | Optional v0.2+ | Not in v0.1, so static hosting does not need COOP/COEP headers. |
 
 ## 6. User workflows
@@ -177,7 +177,7 @@ Profile identity is stored with each session. Rule weights are profile-specific;
 
 - `betaflight/betaflight` and `betaflight/betaflight-app` are **GPL-3.0**. Copying their code into this Apache-2.0 repository is forbidden.
 - `WTRateFinder` is **proprietary** ("All rights reserved"). Do not copy its code or proprietary formulas. PilotTune metrics are defined independently in `docs/04-ALGORITHMS-AND-TESTPACK.md`.
-- No source file in `packages/` or `apps/` may contain `SPDX-License-Identifier: GPL...` or a GNU General Public License header. CI enforces this without banning the legitimate word `betaflight`.
+- No tracked text file may contain a copyleft SPDX license identifier or a GNU copyleft license header. CI enforces this across all tracked text files (except `LICENSE` and the gate script/tests) without banning the legitimate word `betaflight`.
 
 ### 8.2 Target firmware
 
@@ -246,7 +246,7 @@ The adapter exposes semantic `baseD` and `peakD`; CLI output must always use the
 11. The app builds and works offline as a static bundle, with no mandatory backend or LLM.
 12. `pnpm lint`, `pnpm check:gpl`, `pnpm typecheck`, `pnpm test`, and `pnpm build` pass in CI.
 
-## 11. Open `[VERIFY]` register
+## 11. Open `[VERIFY]` register (IDs V-1…V-9; 8 open, V-6 closed)
 
 These items are not settled facts. They must be resolved with cited evidence and tests before the dependent behavior is trusted.
 
@@ -257,14 +257,17 @@ These items are not settled facts. They must be resolved with cited evidence and
 | V-3 | `.bbl` header delta between 4.5 and 2026.x for `motor`, `setpoint`, `rcCommand` | Parser field mapping (PR-1) | Synthetic + real decoded logs for each family |
 | V-4 | Support of `blackbox-log` for 2025.12+ / 2026.12 (PR #168) | Rust WASM return path | Upstream PR/release verification and fixture test |
 | V-5 | WebSerial in installed Android Chrome PWA and real Gamepad/WebHID polling rate in browser | v0.2 FC transport; v0.1 Stick-First expectations | Device/browser test matrix, measured capture logs |
-| V-6 | Direct collision check of `PilotTune` on github.com / npmjs.com before publishing the repo | Public repository / package name | Owner, repo/org search, npm search results |
 | V-7 | Validation of `Roll+Yaw` body-to-camera transform in simulation and real logs | v0.1 `Roll+Yaw` metric sign convention | Simulated known rotations + signed real-log check |
 | V-8 | Raw-to-standard scale provenance: `rcCommand[0..3]` normalization, gyro full scale, motor output normalization | v0.1 normalized Full Loop stick metrics, throttle curve, clipping/saturation health, clipping window filter | Verified header fields/adapter mappings for BF 4.5, 2025.12, 2026.12+ and synthetic logs with known inputs |
-| V-9 | Exact Betaflight throttle-curve formula and `thr_hover` semantics (BF 4.6 / 2025.12+) | PR-14 throttle preview and hover marker | Public CLI/docs plus a real curve dump per family; then update the preview formula and tests |
+| V-9 | Exact Betaflight throttle-curve formula and `thr_hover` semantics (2025.12+ / 2026.12+) | PR-14 throttle preview and hover marker | Public CLI/docs plus a real curve dump per family; then update the preview formula and tests |
 
-**Status at `0.1.0-alpha` (2026-12-23):** all eight items remain open. `V-3` has real-log evidence for BF 4.5.2 (four logs parse with zero issues via `pnpm test:real`; an I-frame predictor-reset bug was fixed, see ADR-007) but still needs real 2025.12 / 2026.12+ and TinyWhoop logs. `V-8` now has a numeric cross-check on those same four logs: every row `blackbox_decode` decoded matched PilotTune exactly for `loopIteration`, `time`, `rcCommand[0..3]`, `setpoint[0..3]`, `gyroADC[0..2]` (raw and scaled), `motor[0..3]`, `vbatLatest`, and `debug[0..7]`; the check found and fixed a `NEG_14BIT` decode bug (ADR-007). Scale provenance stays open because `gyro_scale` was `0x3f800000` (1.0) in every log, and the `rcCommand`/motor adapter mappings are still unverified. `V-6` was checked on 2026-12-23: GitHub repository search returns 0 repositories named `PilotTune`, the npm registry has no `pilottune` package (404), and `<owner>/PilotTune` was free. `V-5` and `V-7` wait for real hardware logs or devices. `V-1`, `V-2`, and `V-4` are v0.2+ items.
+**Closed:** `V-6` (2026-12-23) — direct GitHub repository search returned 0 repositories named `PilotTune`, the npm registry had no `pilottune` package (HTTP 404), and `<owner>/PilotTune` was free before publishing; the repository now lives at `MishaBuilds/PilotTune` with GitHub Pages at `https://mishabuilds.github.io/PilotTune/`.
+
+**Status at `0.1.0-alpha` (2026-12-23):** eight items remain open (V-1…V-5, V-7…V-9). `V-3` has real-log evidence for BF 4.5.2 (four logs parse with zero issues via `pnpm test:real`; an I-frame predictor-reset bug was fixed, see ADR-007) but still needs real 2025.12 / 2026.12+ and TinyWhoop logs. `V-8` now has a numeric cross-check on those same four logs: every row `blackbox_decode` decoded matched PilotTune exactly for `loopIteration`, `time`, `rcCommand[0..3]`, `setpoint[0..3]`, `gyroADC[0..2]` (raw and scaled), `motor[0..3]`, `vbatLatest`, and `debug[0..7]`; the check found and fixed a `NEG_14BIT` decode bug (ADR-007). Scale provenance stays open because `gyro_scale` was `0x3f800000` (1.0) in every log, and the `rcCommand`/motor adapter mappings are still unverified. `V-5` and `V-7` wait for real hardware logs or devices. `V-1`, `V-2`, and `V-4` are v0.2+ items.
 
 **Status at `0.2.0-alpha`:** the WebSerial MSP/CLI client in `packages/fc-client` is verified on mock transports only (checksum, partial chunks, timeout, disconnect, guarded writes, rollback). It has **not** run on a physical flight controller, so `V-5` stays open. Local fleet history (IndexedDB) is browser-checked for persistence across reload, comparison status, and delete at desktop and mobile widths.
+
+**Status at `0.2.1-alpha` (2026-12-24):** safety hotfix PR-24 closes the final-audit Critical/Major findings: WebSerial write gate bound to the plan backup SHA-256, evidence-revision stale-plan blocking, multi-session headers stored per `session.index`, numeric `thrust_linear` diagnostic-only handling, bounded log retention, worker/parser hardening, and the `pilottune-shell-v7` service worker. `V-5` remains open until real-FC/device validation.
 
 ## 12. Roadmap
 
@@ -282,8 +285,21 @@ These items are not settled facts. They must be resolved with cited evidence and
 | PR-9 | v0.1 polish, GitHub Release `v0.1.0-alpha`, announcement drafts | Relative `PILOTTUNE_REAL_LOGS` works from the invocation directory; release and drafts published |
 | PR-10 | `packages/fc-client`: WebSerial MSP v1 + guarded CLI for v0.2 | Mock transport tests cover metadata, checksum, partial chunks, timeout, disconnect, write refusal, partial batch without save, rollback |
 | PR-11 | `apps/web`: local IndexedDB fleet history and wear comparison | Browser smoke proves persistence across reload, comparison status, delete, and mobile/desktop layout |
+| PR-12 | `apps/web`: 2 kHz FFT demo, filter/RPM overlays, fleet wear demo | Demo shows motor/frame peaks and wear comparison |
+| PR-13 | `apps/web`: multi-session picker, selective CLI checkboxes, human reason cards | Multi-session switch, selection, and reason cards pass |
+| PR-14 | `apps/web`: Actual Rates and throttle-curve visualizer with MDI heatmap | Rates/throttle previews and `thr_hover` `[VERIFY]` note render |
+| PR-15 | `tuner-rules` + `apps/web`: BF 4.5 → 2025.12 / 2026.12+ `diff all` migration wizard | Migration tables and copyable script pass tests |
+| PR-16 | `dsp-engine` + `apps/web`: power-sag diagnostics and 1S TinyWhoop presets | Sag hints and review-only presets render |
+| PR-17 | `stick-capture` + `apps/web`: Pilot DNA rate transfer across classes and camera angles | `PilotDnaV1` transfer, clamps, and comparison pass |
+| PR-18 | `apps/web`: offline audio Field Conductor for the 8-maneuver test pack | Conductor schedule, audio fallback, and checklist pass |
+| PR-19 | `apps/web`: in-browser 2D stick calibration mini-trainer | Trainer drills, capture, and cleanup pass |
+| PR-20 | `apps/web`: EN/RU i18n and shareable Team Config Card (PNG + `#share=` link) | Localized UI, strict share validation, and canvas pass |
+| PR-21 | `apps/web`: full UI/UX redesign — design system, App Shell, guided Tune wizard | Browser smoke, focus, and mobile layout pass |
+| PR-22 | `apps/web`: pit-lane telemetry visual system and full RU coverage | Full RU coverage and mobile checks pass |
+| PR-23 | `apps/web`: dynamic RU localization, async code-splitting, SW v6, and `v0.2.0-alpha` release | Lazy chunks, demos, and release published |
+| PR-24 | PR-24a/b/c final-audit safety, robustness, CI/docs/release hotfix | `v0.2.1-alpha` release, CI/Deploy green, smoke and offline reload pass |
 
-PR-7 and the PR-8 release hygiene (Pages deploy, templates, changelog, Node 24) are implemented. Real BF 4.5.2 logs now parse with zero issues and match `blackbox_decode` field by field (`V-3`/`V-8` evidence, local-only), but real 2025.12 / 2026.12+ and TinyWhoop logs are still missing, and `V-5` still waits for a real app/device measurement. Synthetic fixtures prove encoder/decoder agreement; the 4.5.2 cross-check adds hardware equality for that family only.
+PR-7 and the PR-8 release hygiene (Pages deploy, templates, changelog, Node 24) are implemented. PR-9…PR-23 shipped `v0.1.0-alpha` and `v0.2.0-alpha`; PR-24 shipped the `v0.2.1-alpha` safety hotfix. Real BF 4.5.2 logs now parse with zero issues and match `blackbox_decode` field by field (`V-3`/`V-8` evidence, local-only), but real 2025.12 / 2026.12+ and TinyWhoop logs are still missing, and `V-5` still waits for a real app/device measurement. Synthetic fixtures prove encoder/decoder agreement; the 4.5.2 cross-check adds hardware equality for that family only.
 
 ## 13. Risks
 

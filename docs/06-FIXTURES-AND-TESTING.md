@@ -25,7 +25,7 @@
 | --- | --- | --- | --- |
 | Static checks | ESLint 10 flat config | TS, JS, Vue essential rules, `no-explicit-any: error` | Yes |
 | Types | `tsc`, `vue-tsc` | strict workspace compiler options, SFC types | Yes |
-| Copyleft gate | `scripts/check-license-headers.mjs` | packages/apps only; SPDX GPL / GNU license header patterns | Yes |
+| Copyleft gate | `scripts/check-license-headers.mjs` | all tracked text files; copyleft SPDX / GNU license header patterns | Yes |
 | Unit / contract | Vitest 5 | package logic, pure functions, validators | Package smoke tests |
 | Golden / fixture | Vitest 5 + fixtures | parser, DSP, rules outputs from synthetic fixtures | Added from PR-1 |
 | Performance | Vitest 5, generated temp data | 100 MB streaming and bounded memory | Added in PR-1 |
@@ -140,23 +140,24 @@ Detailed case lists are in `docs/04-ALGORITHMS-AND-TESTPACK.md` §10. Fixture fo
 
 ### 6.2 GPL / copyleft header check
 
-`pnpm check:gpl` scans every non-binary file under `packages/` and `apps/` only, skipping `node_modules`, `dist`, `coverage`, and `.vite`. It has no source-extension allowlist, so extensionless files and future `.rs`/`.c`/`.h` files are covered; files containing NUL bytes are treated as binary and skipped. It fails on:
+`pnpm check:gpl` scans every tracked non-binary text file in the repository via `git ls-files` (falling back to a tree walk outside git), skipping `node_modules`, `dist`, `coverage`, `.vite`, and `fixtures/local`. It excludes only `LICENSE`, `scripts/check-license-headers.mjs`, and `scripts/check-license-headers.test.mjs`. Files containing NUL bytes are treated as binary and skipped. It fails on:
 
-- `SPDX-License-Identifier: GPL...` (also AGPL/LGPL forms, optional parenthesis);
-- `GNU General Public License`, `GNU Lesser General Public License`, or `GNU Affero General Public License`.
+- any copyleft SPDX expression, including combined expressions such as `MIT OR GPL-3.0-only`;
+- GPL version shorthands (such as the three-letter version form) and GNU Affero/Lesser tokens;
+- full GNU copyleft license-name headers (General, Lesser, and Affero variants).
 
-It intentionally does **not** search for `betaflight` as a forbidden word, because adapters, enums, tests, and docs legitimately reference Betaflight.
+It intentionally does **not** search for `betaflight` as a forbidden word, because adapters, enums, tests, and docs legitimately reference Betaflight. Prose mentions of `GPL-3.0` without a license expression/header remain allowed.
 
 Required verification for the gate:
 
-1. A temporary file inside `apps/` or `packages/` with `// SPDX-License-Identifier: GPL-3.0-only` makes the command exit non-zero.
-2. A temporary file containing only `betaflight` / `Betaflight` passes.
-3. A temporary extensionless text file (or `.rs`/`.h`) with a GPL header fails; a binary file with a NUL byte is skipped.
-4. The temporary probes are removed; nothing is committed.
+1. `pnpm test:scripts` runs `scripts/check-license-headers.test.mjs` on temporary git repositories and proves combined SPDX expressions, GPL version shorthands, GNU Affero/Lesser tokens, and GNU license headers fail.
+2. A tracked file containing only `betaflight` / `Betaflight` and prose `GPL-3.0` passes; an untracked file and `LICENSE` are ignored.
+3. Text outside `packages/` and `apps/` (for example `tools/` or `docs/`) is covered; binary files with a NUL byte are skipped.
+4. Temporary probes are removed; nothing is committed.
 
 ### 6.3 CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and pull requests with Node 24, pnpm 12.30.1, and a frozen lockfile:
+`.github/workflows/ci.yml` runs on pushes to `main` and `master` and on pull requests with Node 24, pnpm 12.30.1, and a frozen lockfile:
 
 ```text
 pnpm install --frozen-lockfile

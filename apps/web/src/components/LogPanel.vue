@@ -109,7 +109,7 @@ function onFile(event: Event): void {
       </div>
 
       <template v-if="store.parseState === 'parsing'">
-        <div class="parse-progress" role="status" aria-live="polite">
+        <div class="parse-progress">
           <progress class="progress" :aria-label="t('log.progressAria')"></progress>
           <span>
             {{ t('log.parsingProgress', { frames: store.parseFrames.toLocaleString('en-US') }) }}

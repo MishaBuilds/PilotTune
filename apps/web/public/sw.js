@@ -18,11 +18,38 @@ const SCOPE = new URL('./', self.location).href;
 const SHELL = SCOPE;
 const PRECACHE = [SHELL, new URL('favicon.svg', SCOPE).href, new URL('manifest.webmanifest', SCOPE).href];
 
+async function precacheShell(cache) {
+  await cache.addAll(PRECACHE);
+  // Cache the hashed JS/CSS referenced by index.html too: the first page
+  // load happened before this worker controlled the client, so otherwise an
+  // immediate offline reload would have the shell but no entry script.
+  try {
+    const response = await fetch(SHELL, { cache: 'reload' });
+    if (!response.ok) return;
+    await cache.put(SHELL, response.clone());
+    const html = await response.text();
+    const assets = [];
+    for (const match of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+      const raw = match[1];
+      if (raw === undefined) continue;
+      const url = new URL(raw, SCOPE);
+      if (url.origin !== self.location.origin) continue;
+      if (!url.href.startsWith(self.registration.scope)) continue;
+      if (url.href === SHELL) continue;
+      if (url.pathname.endsWith('/sw.js')) continue;
+      assets.push(url.href);
+    }
+    if (assets.length > 0) await cache.addAll([...new Set(assets)]);
+  } catch {
+    // Offline install: PRECACHE remains the fallback.
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
+      .then((cache) => precacheShell(cache))
       .catch(() => {}),
   );
   self.skipWaiting();
@@ -60,12 +87,12 @@ self.addEventListener('fetch', (event) => {
           if (response.ok) await cache.put(SHELL, response.clone());
           return response;
         } catch (error) {
-          const shell = await cache.match(SHELL, { ignoreSearch: true });
+          const shell = await cache.match(SHELL, { ignoreSearch: true, ignoreVary: true });
           if (shell !== undefined) return shell;
           throw error;
         }
       }
-      const hit = await cache.match(request, { ignoreSearch: true });
+      const hit = await cache.match(request, { ignoreSearch: true, ignoreVary: true });
       if (hit !== undefined) return hit;
       const response = await fetch(request);
       // Await the put so an immediately following offline reload (including

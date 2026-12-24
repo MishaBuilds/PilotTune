@@ -386,7 +386,7 @@ Tests use Vitest with deterministic synthetic inputs. Every test name should ref
 
 - Workspace packages resolve and build; web app builds; package smoke tests run.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm check:gpl` pass.
-- `check:gpl` rejects a file containing `SPDX-License-Identifier: GPL-3.0-only` or a GNU General Public License header in `packages/` or `apps/`.
+- `check:gpl` rejects a tracked text file containing a copyleft SPDX expression (including combined expressions such as `MIT OR GPL-3.0-only`), a GPL version shorthand, a GNU Affero/Lesser token, or a GNU copyleft license header; only `LICENSE` and the gate script/tests are excluded.
 - `check:gpl` allows legitimate mentions of `betaflight` in adapters, enums, docs, and identifiers.
 - CI installs with a frozen lockfile and runs all five gates.
 
@@ -486,4 +486,4 @@ Tests use Vitest with deterministic synthetic inputs. Every test name should ref
 | V-6 | Before publishing the repo/package: direct search on github.com and npmjs.com by the owner |
 | V-7 | PR-3: simulation and signed real-log validation of the `p_cam` / `r_cam` signs; update tests and ADR-003 |
 | V-8 | PR-1 / PR-3: verify raw-to-standard scale sources for target families: `rcCommand[0..3]` full-scale/throttle min-max, gyro full-scale, motor output normalization; until verified, emit `INPUT_SCALE_UNAVAILABLE` / insufficient-data, never guessed scale |
-| V-9 | PR-14: confirm the exact Betaflight throttle-curve formula and `thr_hover` semantics (BF 4.6 / 2025.12+) against public docs and a real curve dump; until then the preview is documented as an approximation and the hover marker is labeled `[VERIFY]` |
+| V-9 | PR-14: confirm the exact Betaflight throttle-curve formula and `thr_hover` semantics (2025.12+ / 2026.12+) against public docs and a real curve dump; until then the preview is documented as an approximation and the hover marker is labeled `[VERIFY]` |

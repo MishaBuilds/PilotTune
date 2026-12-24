@@ -1130,7 +1130,7 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   // ---------- project export / import ----------
-  const APP_VERSION = '0.2.0-alpha';
+  const APP_VERSION = '0.2.1-alpha';
 
   /** One session record, shared by project export and the local garage. */
   function assembleCurrentRecord(createdAt: string): SessionRecordV1 | null {

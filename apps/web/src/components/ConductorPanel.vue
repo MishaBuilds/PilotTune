@@ -4,7 +4,7 @@
  * test pack. Pure scheduling lives in `lib/conductor.ts`; audio and Wake Lock
  * live behind injectable, feature-detected interfaces in `lib/conductor-audio.ts`.
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
   CONDUCTOR_PRESETS,
   Conductor,
@@ -21,7 +21,7 @@ import {
   localizeCaptureMessage,
 } from '../lib/i18n/dynamic';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const emit = defineEmits<{ goTune: [] }>();
 
 const presets = CONDUCTOR_PRESETS;
@@ -117,10 +117,15 @@ const statusChipClass = computed(() => {
 
 function ensureSound(): ConductorSound {
   if (sound === null) {
-    sound = new ConductorSound({ mode: soundMode.value, volume: volumePct.value / 100 });
+    sound = new ConductorSound({
+      mode: soundMode.value,
+      volume: volumePct.value / 100,
+      locale: locale.value,
+    });
   } else {
     sound.setMode(soundMode.value);
     sound.setVolume(volumePct.value / 100);
+    sound.setLocale(locale.value);
   }
   soundNotice.value = sound.fallbackNotice;
   return sound;
@@ -138,7 +143,14 @@ function syncState(): void {
 
 function drainEvents(): void {
   const cues = conductor.drainEvents();
-  for (const cue of cues) sound?.playCue(cue);
+  for (const cue of cues) {
+    if (sound === null) break;
+    const spoken =
+      cue.type === 'step_start' && cue.stepId !== null
+        ? { ...cue, stepLabel: t(`conductor.step.${cue.stepId}.label` as MessageKey) }
+        : cue;
+    sound.playCue(spoken);
+  }
   if (cues.some((cue) => cue.type === 'finished' || cue.type === 'stopped')) {
     void sound?.releaseWakeLock();
     keepScreenOn.value = false;
@@ -272,7 +284,7 @@ function onDuration(index: number, event: Event): void {
 }
 
 async function copyChecklist(): Promise<void> {
-  const text = formatLocalizedChecklistText(preset.value, state.durations);
+  const text = formatLocalizedChecklistText(preset.value, state.durations, locale.value);
   const outcome = await copyText(text);
   if (outcome === 'copied') {
     copyNote.value = t('conductor.copied');
@@ -293,6 +305,10 @@ function onTick(): void {
 onMounted(() => {
   timerId = window.setInterval(onTick, 100);
   syncState();
+});
+
+watch(locale, () => {
+  sound?.setLocale(locale.value);
 });
 
 onBeforeUnmount(() => {

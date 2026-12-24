@@ -7,6 +7,7 @@
  * in. `motor_poles` has no frequency of its own, so it is a note unless an
  * RPM filter band is configured, where it labels that band.
  */
+import { translate, type Locale } from './i18n';
 
 export type FftMarkerKind = 'line' | 'zone' | 'note';
 
@@ -34,6 +35,7 @@ function positive(raw: string | undefined): number | null {
 /** Build the overlays in a stable order: gyro LPF, dynamic notch, RPM. */
 export function buildFftMarkers(
   raw: Readonly<Record<string, string | undefined>>,
+  locale: Locale = 'en',
 ): FftMarker[] {
   const markers: FftMarker[] = [];
 
@@ -41,7 +43,7 @@ export function buildFftMarkers(
   if (gyroStatic !== null) {
     markers.push({
       id: 'gyro-lpf1-static',
-      label: `Gyro LPF1 static · ${gyroStatic} Hz`,
+      label: translate('fft.marker.gyroLpfStatic', { hz: gyroStatic }, locale),
       kind: 'line',
       minHz: gyroStatic,
       maxHz: gyroStatic,
@@ -52,7 +54,11 @@ export function buildFftMarkers(
   if (gyroDynMin !== null && gyroDynMax !== null && gyroDynMax > gyroDynMin) {
     markers.push({
       id: 'gyro-lpf1-dynamic',
-      label: `Gyro LPF1 dynamic · ${gyroDynMin}–${gyroDynMax} Hz`,
+      label: translate(
+        'fft.marker.gyroLpfDynamic',
+        { min: gyroDynMin, max: gyroDynMax },
+        locale,
+      ),
       kind: 'zone',
       minHz: gyroDynMin,
       maxHz: gyroDynMax,
@@ -65,7 +71,15 @@ export function buildFftMarkers(
   if (notchMin !== null && notchMax !== null && notchMax > notchMin) {
     markers.push({
       id: 'dyn-notch',
-      label: `Dynamic notch${notchCount === null ? '' : ` ×${notchCount}`} · ${notchMin}–${notchMax} Hz`,
+      label: translate(
+        'fft.marker.dynNotch',
+        {
+          count: notchCount === null ? '' : ` ×${notchCount}`,
+          min: notchMin,
+          max: notchMax,
+        },
+        locale,
+      ),
       kind: 'zone',
       minHz: notchMin,
       maxHz: notchMax,
@@ -78,12 +92,22 @@ export function buildFftMarkers(
   const rpmMax = positive(raw['rpm_filter_max_hz']);
   if (rpmMin !== null && rpmMax !== null && rpmMax > rpmMin) {
     const details = [
-      poles === null ? null : `${poles} poles`,
-      harmonics === null ? null : `${harmonics} harmonics`,
+      poles === null ? null : translate('fft.marker.poles', { value: poles }, locale),
+      harmonics === null
+        ? null
+        : translate('fft.marker.harmonics', { value: harmonics }, locale),
     ].filter((detail): detail is string => detail !== null);
     markers.push({
       id: 'rpm-band',
-      label: `RPM filter band${details.length === 0 ? '' : ` (${details.join(', ')})`} · ${rpmMin}–${rpmMax} Hz`,
+      label: translate(
+        'fft.marker.rpmBand',
+        {
+          details: details.length === 0 ? '' : ` (${details.join(', ')})`,
+          min: rpmMin,
+          max: rpmMax,
+        },
+        locale,
+      ),
       kind: 'zone',
       minHz: rpmMin,
       maxHz: rpmMax,
@@ -91,7 +115,7 @@ export function buildFftMarkers(
   } else if (poles !== null) {
     markers.push({
       id: 'motor-poles',
-      label: `Motor poles · ${poles} (no RPM band configured)`,
+      label: translate('fft.marker.motorPolesNote', { value: poles }, locale),
       kind: 'note',
       minHz: 0,
       maxHz: 0,
@@ -101,7 +125,7 @@ export function buildFftMarkers(
   if (rpmLpf !== null) {
     markers.push({
       id: 'rpm-lpf',
-      label: `RPM filter LPF · ${rpmLpf} Hz`,
+      label: translate('fft.marker.rpmLpf', { hz: rpmLpf }, locale),
       kind: 'line',
       minHz: rpmLpf,
       maxHz: rpmLpf,

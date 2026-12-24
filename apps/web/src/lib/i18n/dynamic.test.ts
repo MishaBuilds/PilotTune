@@ -56,6 +56,13 @@ describe('dynamic power localization', () => {
     expect(localizePowerHint('THRUST_LINEAR_HIGH', 'thrust_linear = 60 is high: low throttle gets a large boost. Verify hover feel before raising it further.', 'ru')).toContain('60');
     expect(localizePowerHint('MISSING_CLI_VALUE', 'vbat_sag_compensation is absent from the backup; sag compensation cannot be audited.', 'ru')).toContain('нельзя проверить');
     expect(localizePowerHint('MISSING_CLI_VALUE', 'vbat_sag_compensation is absent from the backup.', 'ru')).toContain('отсутствует');
+    expect(
+      localizePowerHint(
+        'MISSING_CLI_VALUE',
+        'tpa_mode / tpa_rate / tpa_breakpoint are incomplete in the backup; TPA cannot be audited.',
+        'ru',
+      ),
+    ).toBe('tpa_mode / tpa_rate / tpa_breakpoint неполны в бэкапе; TPA нельзя проверить.');
   });
 
   it('falls back to the original message when the pattern does not match', () => {

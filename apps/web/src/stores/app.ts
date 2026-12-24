@@ -4,7 +4,7 @@ import type { SharedConfigV1 } from '../lib/config-card';
 
 export const useAppStore = defineStore('app', () => {
   const name = ref('PilotTune');
-  const release = ref('v0.2.0-alpha');
+  const release = ref('v0.2.1-alpha');
 
   /** A decoded #share= config shown in the share card preview (never the session). */
   const shareConfig = shallowRef<SharedConfigV1 | null>(null);

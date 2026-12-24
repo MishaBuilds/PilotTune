@@ -2,6 +2,33 @@
 
 All notable changes to PilotTune. Format follows [Keep a Changelog](https://keepachangelog.com/), versions use [Semantic Versioning](https://semver.org/).
 
+## [0.2.1-alpha] - 2026-12-24
+
+Safety and robustness hotfix for the final audit of v0.2. Supersedes `v0.2.0-alpha`; WebSerial remains experimental and mock-tested only.
+
+### Fixed
+
+- **WebSerial write safety:** `FcConnectPanel` now uses the shared `activePlan` evidence/stale gate. Apply requires matching mode, profile, an open gate, explicit backup confirmation, and `plan.backupSha256 === session backup SHA-256`; the client receives the plan hash, never its own backup hash. Backup or plan changes, `readDiffAll`, and metadata reads reset `backupConfirmed` and `lastApplyOk`. Rollback requires a valid prior apply or an explicit matching backup confirmation. `saveConfig()` checks CLI errors and no longer reports false success; MSP checksum errors drop the corrupted frame so the parser can recover; `readDiffAll()` clears prior apply success.
+- **Evidence revision / stale plans:** a deterministic evidence fingerprint (segments, questionnaire, capture, health, profile, backup, camera angle, mode) blocks old plans after any evidence change. Stale plans are hidden and cannot be copied, shared, or applied through FC; Build/Rebuild is disabled while analysis is running. Mode/profile race and health/segment changes are covered by tests.
+- **Multi-session headers:** the parser records `sessionIndex`; the Worker returns all headers keyed by session index; the store keeps headers per session and uses the selected session's header for identity, display, and stream building. The multi-session fixture now has different `craft_name`, `build_date`, and `git_hash` per flight, with switching tests.
+- **Numeric `thrust_linear`:** removed invalid `ON/OFF` handling. `thrust_linear = 0` is treated as numeric off; the rule is diagnostic-only until a verified upper-limit clamp exists, so it never emits `set thrust_linear = ON`. Tests and fixtures use `set thrust_linear = 0`.
+- **Bounded memory:** removed unbounded `maxRetainedBatches: Infinity`. Log parsing retains at most 512 batches / 64 MiB decoded with explicit `droppedBatches`/`retentionTruncated` reporting and a localized degradation notice; streams build directly from the selected session's batches without a full-log column map or redundant `Array.from` copies. The 100 MB synthetic log test asserts retained bytes stay bounded.
+- **Lifecycle cleanup:** `FcConnectPanel` closes its client on unmount, `open()`/`readMetadata()` failures, and handles `DISCONNECTED`; `StickFirstPanel` and the session store stop capture rAF/WebHID on unmount and mode change. Unit tests cover capture stop and client close.
+- **Security hardening:** share-card decode uses a `Map` for health keys and rejects `__proto__`, `constructor`, `toString`, and other prototype keys. `VIBRATION` health returns `insufficient-data` when gyro scale is missing/unverified (`INPUT_SCALE_UNAVAILABLE`) instead of comparing raw values as deg/s.
+- **Parser limits:** text parser enforces `MAX_HEADER_LINE_BYTES` (4096), `MAX_HEADER_LINES` (512), and a 64 KiB pending-line limit so a file without `\n` fails fast with a typed `MALFORMED_HEADER` diagnostic.
+- **DSP Worker failure handling:** the handler catches analysis errors and returns an explicit `{ type: 'error' }` response; the store handles `onerror`/`onmessageerror`/error responses, clears `analysisBusy`, and shows a localized error. `Math.min(...spread)` in spectrum computation was replaced with a loop.
+- **Service Worker scope:** cache bumped to `pilottune-shell-v7`. Activation deletes only `pilottune-*` caches (foreign caches on the same origin are untouched); fetch interception is limited to `self.registration.scope`; async panels retry once before showing the reload state.
+- **CI / release hygiene:** `deploy.yml` now runs lint, GPL check, package build, typecheck, and tests before publishing; `pages: write` and `id-token: write` exist only on the `deploy` job, while `build` is `contents: read`; both workflows cover `main` and `master`. Root `dev`/`typecheck`/`test` build workspace packages first so a clean checkout works without manual pre-steps.
+- **Copyleft gate:** `scripts/check-license-headers.mjs` scans all tracked non-binary text files (except `LICENSE` and the gate script/tests), catches combined SPDX expressions, GPL version shorthands, GNU Affero/Lesser tokens, and GNU license headers, with bypass tests in `scripts/check-license-headers.test.mjs` wired into `pnpm test`.
+- **RU / a11y / privacy / 320px:** share card accepts `locale`, localizes canvas labels and health status, and redraws on `EN ↔ RU`; FFT overlay labels are localized; `thr_hover` shows the localized unverified note; Field Conductor TTS uses Russian phrases and `lang: 'ru-RU'` in RU mode; TPA incomplete maps to `power.hint.tpaIncomplete`; high-frequency rAF/chunk counters no longer use `aria-live`/`role="status"`; Fleet export displays the raw-backup `privacyWarning`; buttons wrap safely at `<= 420px` for 320px RU.
+- **Docs:** closed `V-6` with the verified GitHub/npm search facts, corrected `V-9` to `2025.12+ / 2026.12+`, recorded PR-9…PR-24 status, added ADR-007 to the index, removed the v0.2 Field Conductor contradiction in `AGENTS.md`/architecture, corrected README base-path claims, updated Node requirement to `>=24`, issue template to `0.2.1-alpha`, and synced release docs.
+
+### Verified
+
+- Full local gate: `pnpm lint`, `pnpm check:gpl`, `pnpm typecheck`, `pnpm test`, `pnpm build` (no Vite `> 500 kB` warning).
+- Browser smoke in headless Chrome at 320/390/1280 px in RU and EN: stale-plan lock after segment/health changes, FC mismatched-backup gate, multi-session switch, share-card redraw on locale switch, Fleet privacy warning, unclipped 320px RU buttons, `pilottune-shell-v7` offline reload, zero console errors, zero external requests, zero horizontal overflow.
+- GitHub Actions `CI` and `Deploy to GitHub Pages` green; release `v0.2.1-alpha` published; `v0.2.0-alpha` release note points to this hotfix.
+
 ## [0.2.0-alpha] - 2026-12-24
 
 First v0.2 alpha release: experimental flight-controller access, local fleet history, migration, power diagnostics, DNA transfer, Field Conductor, Stick Trainer, EN/RU, Share Config Card, and the pit-lane telemetry UI. The manual file + clipboard path stays the default.

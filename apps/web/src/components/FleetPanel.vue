@@ -42,6 +42,7 @@ const newQuadClass = ref<QuadClass>('5-inch-racing');
 const newQuadNotes = ref('');
 const notice = ref<string | null>(null);
 const errorText = ref<string | null>(null);
+const privacyNotice = ref<string | null>(null);
 
 function quadSessions(quadId: string): StoredSession[] {
   return sessions.value
@@ -217,18 +218,20 @@ async function clearAll(): Promise<void> {
 }
 
 function downloadRecord(record: StoredSession['record']): void {
-  const exportBundle = buildProjectExport([record], '0.2.0-alpha', new Date().toISOString());
+  const exportBundle = buildProjectExport([record], '0.2.1-alpha', new Date().toISOString());
   downloadTextFile(exportBundle.fileName, exportBundle.jsonText);
+  privacyNotice.value = exportBundle.privacyWarning;
 }
 
 function exportGarage(): void {
   if (sessions.value.length === 0) return;
   const exportBundle = buildProjectExport(
     sessions.value.map((session) => session.record),
-    '0.2.0-alpha',
+    '0.2.1-alpha',
     new Date().toISOString(),
   );
   downloadTextFile(exportBundle.fileName, exportBundle.jsonText);
+  privacyNotice.value = exportBundle.privacyWarning;
 }
 
 async function addImportedProject(): Promise<void> {
@@ -337,6 +340,7 @@ onMounted(() => {
         </div>
 
         <p v-if="notice !== null" class="alert alert-caution" role="status">{{ notice }}</p>
+        <p v-if="privacyNotice !== null" class="alert alert-caution" role="status">{{ privacyNotice }}</p>
         <p v-if="errorText !== null" class="alert alert-error" role="alert">{{ errorText }}</p>
 
         <h3>{{ t('fleet.quadsTitle') }}</h3>

@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: PilotTune version / commit
-      placeholder: 0.1.0-alpha or a commit hash
+      placeholder: 0.2.1-alpha or a commit hash
   - type: input
     id: firmware
     attributes:

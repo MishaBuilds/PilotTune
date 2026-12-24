@@ -57,20 +57,23 @@ function makeAudio(): { context: AudioContextLike; tones: Tone[] } {
 function makeSpeech(voiceCount: number): {
   speech: SpeechSynthesisLike;
   spoken: string[];
+  utterances: { text: string; lang?: string }[];
   cancelCalls: { count: number };
 } {
   const spoken: string[] = [];
+  const utterances: { text: string; lang?: string }[] = [];
   const cancelCalls = { count: 0 };
   const speech: SpeechSynthesisLike = {
     speak: (utterance) => {
       spoken.push(utterance.text);
+      utterances.push({ text: utterance.text, ...(utterance.lang === undefined ? {} : { lang: utterance.lang }) });
     },
     cancel: () => {
       cancelCalls.count += 1;
     },
     getVoices: () => Array.from({ length: voiceCount }, () => ({})),
   };
-  return { speech, spoken, cancelCalls };
+  return { speech, spoken, utterances, cancelCalls };
 }
 
 function cue(
@@ -133,6 +136,29 @@ describe('ConductorSound', () => {
     expect(spoken[0]).toBe('Hover.');
     expect(spoken[1]).toContain('Test pack complete');
     expect(tones).toHaveLength(5);
+  });
+
+  it('speaks Russian phrases with ru-RU lang in RU mode', () => {
+    const { context } = makeAudio();
+    const { speech, spoken, utterances } = makeSpeech(2);
+    const sound = new ConductorSound({
+      mode: 'voice-beeps',
+      locale: 'ru',
+      audioContext: context,
+      speech,
+    });
+    sound.playCue(cue('step_start', null, 'Ховер'));
+    sound.playCue(cue('finished'));
+    sound.playCue(cue('stopped'));
+    expect(spoken[0]).toBe('Ховер.');
+    expect(spoken[1]).toContain('Тест-пак завершён');
+    expect(spoken[2]).toBe('Остановлено.');
+    expect(utterances.every((utterance) => utterance.lang === 'ru-RU')).toBe(true);
+
+    sound.setLocale('en');
+    sound.playCue(cue('stopped'));
+    expect(spoken.at(-1)).toBe('Stopped.');
+    expect(utterances.at(-1)?.lang).toBe('en-US');
   });
 
   it('falls back to beeps with a notice when no TTS voices exist', () => {

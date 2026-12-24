@@ -2,7 +2,7 @@
 
 Local-first Betaflight tuning workbench for FPV pilots. PilotTune reads a `diff all` backup, Blackbox logs (`.bbl` / `.bfl`), and stick input to produce explainable tuning steps with a copyable CLI block and rollback block. Everything runs in your browser — no backend, no account, no upload.
 
-> **Status: `v0.2.0-alpha` released (2026-12-24, PR-0 → PR-23).** Live: https://mishabuilds.github.io/PilotTune/ — free, open-source (Apache-2.0), offline-first in the browser (no backend, account, login, telemetry, or LLM). Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. v0.2 adds an **experimental** WebSerial MSP/CLI panel (mock-tested only, never validated on a real FC), a local IndexedDB fleet history with FFT wear comparison, a `diff all` migration wizard, power-sag diagnostics, Pilot DNA transfer, an offline Field Conductor, a 2D Stick Trainer, an **EN/RU** interface with dynamic message localization, a shareable Team Config Card (PNG + compact `#share=` link), the pit-lane telemetry UI with an App Shell (`Start / Tune / Lab / Tools`), lazy-loaded secondary panels, and service worker `pilottune-shell-v6` for offline reloads. The default FC path is still manual: paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures and four real BF 4.5.2 logs; real BF 2025.12 / 2026.12 logs, a real TinyWhoop log, and real hardware validation (`V-3`, `V-5`, `V-7`, `V-8`) are still awaited. See `CHANGELOG.md` and `docs/RELEASE-ANNOUNCEMENT.md`.
+> **Status: `v0.2.1-alpha` safety hotfix released (2026-12-24, PR-0 → PR-24).** Live: https://mishabuilds.github.io/PilotTune/ — free, open-source (Apache-2.0), offline-first in the browser (no backend, account, login, telemetry, or LLM). Full Loop Mode (backup gate, streaming binary/text log parse, manual labels, FFT, step response, pilot metrics, mechanical health, gated CLI plan) and Stick-First / Whoop Mode (backup audit, Gamepad/WebHID stick capture with separate poll and unique-update rates, symptom questionnaire, safe deltas) are implemented. v0.2 adds an **experimental** WebSerial MSP/CLI panel (mock-tested only, never validated on a real FC), a local IndexedDB fleet history with FFT wear comparison, a `diff all` migration wizard, power-sag diagnostics, Pilot DNA transfer, an offline Field Conductor, a 2D Stick Trainer, an **EN/RU** interface with dynamic message localization, a shareable Team Config Card (PNG + compact `#share=` link), the pit-lane telemetry UI with an App Shell (`Start / Tune / Lab / Tools`), lazy-loaded secondary panels, and service worker `pilottune-shell-v7` for offline reloads. `v0.2.1-alpha` closes the final-audit safety findings: WebSerial writes bind to the plan backup SHA-256, evidence changes hide and block stale plans, multi-session headers stay per flight, `thrust_linear` is numeric/diagnostic-only, log retention is bounded, and workers/parser/service-worker scopes are hardened. The default FC path is still manual: paste the CLI yourself. Binary `.bbl` is verified on spec-accurate synthetic fixtures and four real BF 4.5.2 logs; real BF 2025.12 / 2026.12 logs, a real TinyWhoop log, and real hardware validation (`V-3`, `V-5`, `V-7`, `V-8`) are still awaited. See `CHANGELOG.md` and `docs/RELEASE-ANNOUNCEMENT.md`.
 
 ## Navigation
 
@@ -44,7 +44,7 @@ pnpm test
 pnpm build
 ```
 
-`pnpm dev` starts the `apps/web` Vite development server. `pnpm build` builds all workspace packages and the web app; the production bundle registers a tiny same-origin service worker for offline use. Build with `VITE_BASE_URL=/PilotTune/ pnpm build` for an absolute project-site base (the default relative base also works at root and on a subpath).
+`pnpm dev` builds the workspace packages first, then starts the `apps/web` Vite development server, so a clean checkout works without a separate build step. `pnpm build` builds all workspace packages and the web app; the production bundle registers a tiny same-scope service worker (`pilottune-shell-v7`) for offline use. By default Vite uses a relative base (`./`), which works at the origin root or on any subpath with no `VITE_BASE_URL`. The Pages workflow sets `VITE_BASE_URL=/PilotTune/`, which emits absolute `/PilotTune/...` asset URLs; use that exact project path for the deployed site, and rebuild with `VITE_BASE_URL=/` (or omit it) for a custom domain or root/user site.
 
 Real-log testing is opt-in and skips cleanly without the variable:
 
@@ -66,7 +66,7 @@ Never commit real logs. `fixtures/local/` is gitignored for local copies.
 1. Push the repository to GitHub with `main` as the default branch.
 2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
 3. Push to `main` (or run the `Deploy to GitHub Pages` workflow manually). `.github/workflows/deploy.yml` builds `apps/web` with `VITE_BASE_URL=/PilotTune/` and deploys it.
-4. The site appears at `https://<owner>.github.io/PilotTune/`. The same build works at the origin root if you use a custom domain or a user/org site: the app shell, `manifest.webmanifest`, `sw.js`, and favicon all resolve relative to the deployed path.
+4. The site appears at `https://<owner>.github.io/PilotTune/`. The workflow build sets `VITE_BASE_URL=/PilotTune/`, so that build is tied to the `/PilotTune/` subpath. For a custom domain or a root/user site (`https://<owner>.github.io/`), rebuild with the default relative base or `VITE_BASE_URL=/` instead; the shell, `manifest.webmanifest`, `sw.js`, and favicon resolve relative to the deployed scope.
 
 ## Privacy
 
@@ -95,7 +95,7 @@ Files never leave the device. No telemetry, no analytics, no remote fonts or CDN
 - **EN/RU interface**: a typed zero-dependency i18n layer (a missing Russian key is a TypeScript error), a header `EN / RU` toggle, `localStorage` persistence with a private-mode fallback, `navigator.language` auto-detection, and `<html lang>` updates. Betaflight CLI names, reason codes, and units stay in Latin.
 - **Shareable Team Config Card**: a 1200×630 PNG card (craft, firmware, camera angle, Actual Rates table and curves, health badge, up to six selected deltas, `No raw .bbl included`) plus a compact `#share=` link. The link carries only small validated fields (no raw `.bbl`, no raw `diff all`), has a hard size limit, and strict decode validation. Opening a valid link shows a preview banner that applies nothing until you choose to load it into the preview or send it to DNA Transfer.
 
-Still out of scope: reading Betaflight Autotune/chirp data, audio test pack, LLM adapter, and `SharedArrayBuffer`.
+Still out of scope: reading Betaflight Autotune/chirp data, a mandatory LLM adapter, and `SharedArrayBuffer`.
 
 ## Repository layout
 
@@ -153,6 +153,7 @@ Open research items are tracked as `[VERIFY]` in the PRD and related documents. 
 | PR-21 | `apps/web`: full UI/UX redesign — design system, Start/Tune/Lab/Tools App Shell, guided Tune wizard, visual polish |
 | PR-22 | `apps/web`: pit-lane telemetry visual system and full RU coverage |
 | PR-23 | `apps/web`: dynamic RU localization, async code-splitting, SW v6, and `v0.2.0-alpha` release |
+| PR-24 | PR-24a/b/c final-audit safety, robustness, CI/docs/release hotfix and `v0.2.1-alpha` release |
 
 ## License and clean-room policy
 

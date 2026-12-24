@@ -20,6 +20,77 @@ export const MAX_SHARED_DELTAS = 8;
 export const MAX_CARD_DELTAS = 6;
 
 export type SharedHealth = 'pass' | 'caution' | 'fail' | 'insufficient-data' | 'none';
+export type CardLocale = 'en' | 'ru';
+
+interface CardCopy {
+  readonly subtitle: string;
+  readonly healthLabels: Readonly<Record<SharedHealth, string>>;
+  readonly ratesTitle: string;
+  readonly auditOnly: string;
+  readonly axis: string;
+  readonly center: string;
+  readonly max: string;
+  readonly expo: string;
+  readonly rateChartTitle: string;
+  readonly noRates: string;
+  readonly deltasTitle: string;
+  readonly deltasEmpty: string;
+  readonly cameraNa: string;
+  readonly cameraDeg: (deg: number) => string;
+  readonly footerNoRaw: string;
+  readonly maxDps: (value: number) => string;
+}
+
+const CARD_COPY: Readonly<Record<CardLocale, CardCopy>> = {
+  en: {
+    subtitle: 'SHAREABLE TEAM CONFIG CARD',
+    healthLabels: {
+      pass: 'Health: pass',
+      caution: 'Health: caution',
+      fail: 'Health: fail',
+      'insufficient-data': 'Health: insufficient-data',
+      none: 'Health: not checked',
+    },
+    ratesTitle: 'Actual Rates',
+    auditOnly: 'Not in this share (audit only)',
+    axis: 'Axis',
+    center: 'Center',
+    max: 'Max',
+    expo: 'Expo',
+    rateChartTitle: 'Rate curves (deg/s)',
+    noRates: 'No rates in this share',
+    deltasTitle: 'Selected deltas',
+    deltasEmpty: 'Audit / Rates only',
+    cameraNa: 'camera n/a',
+    cameraDeg: (deg) => `camera ${deg} deg`,
+    footerNoRaw: 'No raw .bbl included',
+    maxDps: (value) => `±${value} deg/s`,
+  },
+  ru: {
+    subtitle: 'КАРТОЧКА КОНФИГА ДЛЯ КОМАНДЫ',
+    healthLabels: {
+      pass: 'Здоровье: норма',
+      caution: 'Здоровье: внимание',
+      fail: 'Здоровье: отказ',
+      'insufficient-data': 'Здоровье: мало данных',
+      none: 'Здоровье: не проверено',
+    },
+    ratesTitle: 'Текущие Rates',
+    auditOnly: 'Нет в этой карточке (только аудит)',
+    axis: 'Ось',
+    center: 'Центр',
+    max: 'Макс',
+    expo: 'Экспо',
+    rateChartTitle: 'Кривые rates (град/с)',
+    noRates: 'В карточке нет rates',
+    deltasTitle: 'Выбранные изменения',
+    deltasEmpty: 'Только аудит / rates',
+    cameraNa: 'камера н/д',
+    cameraDeg: (deg) => `камера ${deg}°`,
+    footerNoRaw: 'Без исходного .bbl',
+    maxDps: (value) => `±${value} град/с`,
+  },
+};
 
 export interface SharedRatesAxis {
   /** Actual Rates center rate in deg/s (`rc_rate * 10`). */
@@ -354,8 +425,8 @@ function healthColor(health: SharedHealth): string {
   }
 }
 
-function healthLabel(health: SharedHealth): string {
-  return health === 'none' ? 'Health: not checked' : `Health: ${health}`;
+function healthLabel(health: SharedHealth, copy: CardCopy): string {
+  return copy.healthLabels[health];
 }
 
 function mono(ctx: CardContext, size: number, weight = '400'): void {
@@ -375,21 +446,27 @@ const AXIS_COLORS: Readonly<Record<RateAxis, string>> = {
   yaw: COLORS.yaw,
 };
 
-function drawRatesTable(ctx: CardContext, config: SharedConfigV1, x: number, y: number): number {
+function drawRatesTable(
+  ctx: CardContext,
+  config: SharedConfigV1,
+  x: number,
+  y: number,
+  copy: CardCopy,
+): number {
   sans(ctx, 20, '700');
   ctx.fillStyle = COLORS.text;
-  ctx.fillText('Actual Rates', x, y);
+  ctx.fillText(copy.ratesTitle, x, y);
   let cursor = y + 34;
   if (config.rates === null) {
     sans(ctx, 18);
     ctx.fillStyle = COLORS.muted;
-    ctx.fillText('Not in this share (audit only)', x, cursor);
+    ctx.fillText(copy.auditOnly, x, cursor);
     return cursor + 10;
   }
   mono(ctx, 16);
   ctx.fillStyle = COLORS.muted;
   const columns = [x, x + 110, x + 235, x + 350];
-  const headers = ['Axis', 'Center', 'Max', 'Expo'];
+  const headers = [copy.axis, copy.center, copy.max, copy.expo];
   headers.forEach((header, index) => ctx.fillText(header, columns[index] ?? x, cursor));
   cursor += 28;
   for (const axis of RATE_AXES) {
@@ -406,7 +483,15 @@ function drawRatesTable(ctx: CardContext, config: SharedConfigV1, x: number, y: 
   return cursor;
 }
 
-function drawRateChart(ctx: CardContext, config: SharedConfigV1, x: number, y: number, w: number, h: number): void {
+function drawRateChart(
+  ctx: CardContext,
+  config: SharedConfigV1,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  copy: CardCopy,
+): void {
   ctx.fillStyle = COLORS.panel;
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = COLORS.line;
@@ -414,11 +499,11 @@ function drawRateChart(ctx: CardContext, config: SharedConfigV1, x: number, y: n
   ctx.strokeRect(x, y, w, h);
   sans(ctx, 16, '700');
   ctx.fillStyle = COLORS.muted;
-  ctx.fillText('Rate curves (deg/s)', x + 16, y + 26);
+  ctx.fillText(copy.rateChartTitle, x + 16, y + 26);
   if (config.rates === null) {
     sans(ctx, 16);
     ctx.fillStyle = COLORS.muted;
-    ctx.fillText('No rates in this share', x + 16, y + h / 2);
+    ctx.fillText(copy.noRates, x + 16, y + h / 2);
     return;
   }
   const left = x + 18;
@@ -464,18 +549,24 @@ function drawRateChart(ctx: CardContext, config: SharedConfigV1, x: number, y: n
     legendX += 70;
   }
   ctx.fillStyle = COLORS.muted;
-  ctx.fillText(`±${maxDps} deg/s`, right - 90, bottom + 22);
+  ctx.fillText(copy.maxDps(maxDps), right - 90, bottom + 22);
 }
 
-function drawDeltas(ctx: CardContext, config: SharedConfigV1, x: number, y: number): void {
+function drawDeltas(
+  ctx: CardContext,
+  config: SharedConfigV1,
+  x: number,
+  y: number,
+  copy: CardCopy,
+): void {
   sans(ctx, 20, '700');
   ctx.fillStyle = COLORS.text;
-  ctx.fillText('Selected deltas', x, y);
+  ctx.fillText(copy.deltasTitle, x, y);
   let cursor = y + 30;
   if (config.deltas.length === 0) {
     sans(ctx, 18);
     ctx.fillStyle = COLORS.muted;
-    ctx.fillText('Audit / Rates only', x, cursor);
+    ctx.fillText(copy.deltasEmpty, x, cursor);
     return;
   }
   for (const delta of config.deltas.slice(0, MAX_CARD_DELTAS)) {
@@ -489,7 +580,12 @@ function drawDeltas(ctx: CardContext, config: SharedConfigV1, x: number, y: numb
 }
 
 /** Draw the whole 1200x630 card at logical coordinates. */
-export function drawConfigCard(ctx: CardContext, config: SharedConfigV1): void {
+export function drawConfigCard(
+  ctx: CardContext,
+  config: SharedConfigV1,
+  locale: CardLocale = 'en',
+): void {
+  const copy = CARD_COPY[locale] ?? CARD_COPY.en;
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   ctx.fillStyle = COLORS.accent;
@@ -501,7 +597,7 @@ export function drawConfigCard(ctx: CardContext, config: SharedConfigV1): void {
   ctx.fillText('PilotTune', 48, 82);
   sans(ctx, 18, '600');
   ctx.fillStyle = COLORS.muted;
-  ctx.fillText('SHAREABLE TEAM CONFIG CARD', 48, 114);
+  ctx.fillText(copy.subtitle, 48, 114);
 
   const health = config.health;
   ctx.fillStyle = COLORS.panelStrong;
@@ -511,7 +607,7 @@ export function drawConfigCard(ctx: CardContext, config: SharedConfigV1): void {
   ctx.strokeRect(880, 46, 272, 54);
   sans(ctx, 18, '700');
   ctx.fillStyle = healthColor(health);
-  ctx.fillText(healthLabel(health), 898, 80);
+  ctx.fillText(healthLabel(health, copy), 898, 80);
 
   // Craft identity.
   sans(ctx, 44, '800');
@@ -522,13 +618,16 @@ export function drawConfigCard(ctx: CardContext, config: SharedConfigV1): void {
   ctx.fillText(config.craftClass, 48, 220);
   ctx.fillStyle = COLORS.muted;
   ctx.fillText(`BF ${config.bfVersion}`, 300, 220);
-  const angle = config.cameraAngleDeg === null ? 'camera n/a' : `camera ${config.cameraAngleDeg} deg`;
+  const angle =
+    config.cameraAngleDeg === null
+      ? copy.cameraNa
+      : copy.cameraDeg(config.cameraAngleDeg);
   ctx.fillText(angle, 470, 220);
 
   // Rates table and chart.
-  const tableEnd = drawRatesTable(ctx, config, 48, 272);
-  drawRateChart(ctx, config, 600, 248, 552, 250);
-  drawDeltas(ctx, config, 48, Math.max(tableEnd + 26, 434));
+  const tableEnd = drawRatesTable(ctx, config, 48, 272, copy);
+  drawRateChart(ctx, config, 600, 248, 552, 250, copy);
+  drawDeltas(ctx, config, 48, Math.max(tableEnd + 26, 434), copy);
 
   // Footer: what is and is not inside this card.
   ctx.strokeStyle = COLORS.line;
@@ -542,16 +641,20 @@ export function drawConfigCard(ctx: CardContext, config: SharedConfigV1): void {
   ctx.fillText(CARD_FOOTER_URL, 48, CARD_HEIGHT - 24);
   ctx.textAlign = 'right';
   ctx.fillStyle = COLORS.ok;
-  ctx.fillText('No raw .bbl included', CARD_WIDTH - 48, CARD_HEIGHT - 24);
+  ctx.fillText(copy.footerNoRaw, CARD_WIDTH - 48, CARD_HEIGHT - 24);
   ctx.textAlign = 'left';
 }
 
 /** Render the card into a real canvas at 1200x630. Returns false without a 2D context. */
-export function renderConfigCard(canvas: HTMLCanvasElement, config: SharedConfigV1): boolean {
+export function renderConfigCard(
+  canvas: HTMLCanvasElement,
+  config: SharedConfigV1,
+  locale: CardLocale = 'en',
+): boolean {
   canvas.width = CARD_WIDTH;
   canvas.height = CARD_HEIGHT;
   const ctx = canvas.getContext('2d');
   if (ctx === null) return false;
-  drawConfigCard(ctx, config);
+  drawConfigCard(ctx, config, locale);
   return true;
 }

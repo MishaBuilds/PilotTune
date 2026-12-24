@@ -219,6 +219,14 @@ export const ru: Messages = {
     'Частота дискретизации {sampleRate} Гц · {samples} отсчётов на сегмент · ресемплинг {method} @ {targetRate} Гц.',
   'fft.unfilteredAvailable': 'FFT нефильтрованного гироскопа: доступен.',
   'fft.unfilteredAbsent': 'FFT нефильтрованного гироскопа: в этом логе отсутствует.',
+  'fft.marker.gyroLpfStatic': 'Гиро LPF1 статический · {hz} Гц',
+  'fft.marker.gyroLpfDynamic': 'Гиро LPF1 динамический · {min}–{max} Гц',
+  'fft.marker.dynNotch': 'Динамический notch{count} · {min}–{max} Гц',
+  'fft.marker.rpmBand': 'Полоса RPM-фильтра{details} · {min}–{max} Гц',
+  'fft.marker.poles': '{value} полюсов',
+  'fft.marker.harmonics': '{value} гармоник',
+  'fft.marker.motorPolesNote': 'Полюса моторов · {value} (RPM-полоса не настроена)',
+  'fft.marker.rpmLpf': 'RPM LPF-фильтр · {hz} Гц',
 
   'step.noAnalysis':
     'Анализа ещё нет. Отклик на ступеньку использует только SetpointStream → GyroStream.',

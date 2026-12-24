@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
 
 permissions:
@@ -36,7 +36,7 @@ jobs:
         run: pnpm check:gpl
 
       - name: Build workspace packages
-        run: pnpm --filter "./packages/*" build
+        run: pnpm build:packages
 
       - name: Typecheck
         run: pnpm typecheck

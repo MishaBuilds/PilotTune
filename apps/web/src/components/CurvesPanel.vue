@@ -505,8 +505,12 @@ async function copyPreview(text: string): Promise<void> {
               class="curve-line curve-preview"
             />
 
-            <g v-if="hoverX !== null" role="img" :aria-label="hoverMarker?.note ?? t('curves.hoverMarker')">
-              <title>{{ hoverMarker?.note }}</title>
+            <g
+              v-if="hoverX !== null"
+              role="img"
+              :aria-label="t('curves.hoverValue', { value: rates.thrHover ?? '—' })"
+            >
+              <title>{{ t('curves.hoverValue', { value: rates.thrHover ?? '—' }) }}</title>
               <line :x1="hoverX" :y1="THROTTLE.top" :x2="hoverX" :y2="THROTTLE.bottom" class="curve-hover" />
               <text :x="hoverX + 5" :y="THROTTLE.top + 12" class="axis-label">
                 {{ t('curves.hoverValue', { value: rates.thrHover ?? '—' }) }}
@@ -527,7 +531,7 @@ async function copyPreview(text: string): Promise<void> {
               })
             }}
             <span v-if="hoverMarker !== null" class="chip chip-caution">
-              thr_hover {{ rates.thrHover }}
+              {{ t('curves.hoverValue', { value: rates.thrHover ?? '—' }) }}
             </span>
           </p>
           <p v-if="limitWarning" class="alert alert-caution" role="status">

@@ -99,7 +99,7 @@ onBeforeUnmount(() => store.stopCapture());
       <p v-if="store.captureStatus !== null" class="empty">
         {{ t('stickFirst.webhidStatus') }} <code>{{ store.captureStatus }}</code>
       </p>
-      <p v-if="store.capturing" class="empty" aria-live="polite">
+      <p v-if="store.capturing" class="empty">
         {{
           t('stickFirst.recording', {
             samples: store.captureSamples,
